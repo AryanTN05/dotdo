@@ -23,17 +23,21 @@ struct TaskRow: View {
     @EnvironmentObject var ui: WidgetController
     let task: TaskItem
     @State private var hovering = false
+    @Environment(\.docShowActionsFor) private var docRow
 
     var body: some View {
         let subtasks = store.board.subtasks(of: task.id)
+        let isDocRow = docRow == task.id
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 // Priority: a solid bar at the left edge.
                 RoundedRectangle(cornerRadius: 1.5)
                     .fill(task.flagged ? Ink.ink : .clear)
                     .frame(width: 3, height: 18)
+                    .docMarker("priority", at: .leading, if: isDocRow)
                 CheckDot(done: task.isDone, hitSize: 24)
                     .onTapGesture { store.toggleTask(task.id) }
+                    .docMarker("complete", at: .leading, if: isDocRow)
                 if ui.editingID == task.id {
                     RenameField(initial: task.title, font: Typeface.sans(13)) { title in
                         if store.renameTask(task.id, to: title) { ui.editingID = nil }
@@ -50,13 +54,16 @@ struct TaskRow: View {
                     MonoLabel(text: "\(subtasks.filter(\.isDone).count)/\(subtasks.count)", size: 9, color: Ink.dim)
                 }
                 Spacer(minLength: 6)
-                if hovering && ui.editingID != task.id {
-                    IconButton(symbol: task.flagged ? "exclamationmark.circle.fill" : "exclamationmark.circle",
-                               help: task.flagged ? "Remove priority" : "Mark as priority") { store.toggleFlag(task.id) }
-                    if !task.isDone {
-                        IconButton(symbol: "plus.circle", help: "Add a subtask") { ui.addingSubtaskTo = task.id }
+                if (hovering || isDocRow) && ui.editingID != task.id {
+                    HStack(spacing: 8) {  // same gap as before they were grouped
+                        IconButton(symbol: task.flagged ? "exclamationmark.circle.fill" : "exclamationmark.circle",
+                                   help: task.flagged ? "Remove priority" : "Mark as priority") { store.toggleFlag(task.id) }
+                        if !task.isDone {
+                            IconButton(symbol: "plus.circle", help: "Add a subtask") { ui.addingSubtaskTo = task.id }
+                        }
+                        IconButton(symbol: "trash", help: "Delete task and its subtasks") { store.deleteTask(task.id) }
                     }
-                    IconButton(symbol: "trash", help: "Delete task and its subtasks") { store.deleteTask(task.id) }
+                    .docMarker("hover", if: isDocRow)
                 } else if let done = task.completedAt {
                     Text(OverviewPage.when(done, now: Date())).font(Typeface.mono(10)).foregroundStyle(Ink.dim)
                 }
@@ -72,7 +79,8 @@ struct TaskRow: View {
                 Button("Delete") { store.deleteTask(task.id) }
             }
 
-            ForEach(subtasks) { SubtaskRow(task: $0) }
+            VStack(spacing: 0) { ForEach(subtasks) { SubtaskRow(task: $0) } }
+                .docMarker("subtasks", at: UnitPoint(x: 0.1, y: 0.5), if: isDocRow && !subtasks.isEmpty)
             if ui.addingSubtaskTo == task.id {
                 SubtaskField(parentID: task.id)
             }

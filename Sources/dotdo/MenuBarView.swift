@@ -24,6 +24,7 @@ struct MenuBarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             MenuTabs(tab: tab).padding(.horizontal, 10).padding(.bottom, 8)
+                .docMarker("tabs", at: UnitPoint(x: 0.55, y: 0.5), if: tab == .overview)
             Hairline()
             if let bodyHeight {
                 ScrollView { Page(tab: tab) }
@@ -158,8 +159,17 @@ struct TabButton: View {
 struct SettingsButton: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ui: WidgetController
+    @Environment(\.docMode) private var docMode
 
     var body: some View {
+        if docMode {
+            icon.docMarker("settings", at: .bottom)  // the docs renderer can't draw a live menu
+        } else {
+            menu
+        }
+    }
+
+    private var menu: some View {
         Menu {
             Button("Reveal Log in Finder") { ui.revealLog() }
             Button("Reload Log    ⌘R") { store.reload() }
@@ -167,17 +177,21 @@ struct SettingsButton: View {
             Button("About dotdo") { ui.showAbout() }
             Button("Quit dotdo    ⌘Q") { NSApp.terminate(nil) }
         } label: {
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Ink.ink)
-                .frame(width: 26, height: 26)
-                .background(Circle().strokeBorder(Ink.hairline, lineWidth: 1))
-                .contentShape(Circle())
+            icon
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Settings")
+    }
+
+    private var icon: some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Ink.ink)
+            .frame(width: 26, height: 26)
+            .background(Circle().strokeBorder(Ink.hairline, lineWidth: 1))
+            .contentShape(Circle())
     }
 }
 
@@ -210,12 +224,13 @@ struct OverviewPage: View {
                 ui.select(.project(id))
                 return true
             }
+            .docMarker("newProject")
 
             if projects.isEmpty {
                 MonoLabel(text: "No projects yet", size: 10, color: Ink.dim)
             } else {
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(projects) { ProjectBar(project: $0) }
+                    ForEach(projects) { ProjectBar(project: $0).docMarker("projectBar", if: $0.id == projects.first?.id) }
                 }
             }
 
@@ -231,6 +246,7 @@ struct OverviewPage: View {
                     Stat(label: "Projects", value: projects.count)
                 }
             }
+            .docMarker("stats")
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -238,7 +254,7 @@ struct OverviewPage: View {
                     Spacer()
                     MonoLabel(text: "max \(days.max() ?? 0)", size: 9, color: Ink.dim)
                 }
-                DotChart(counts: days)
+                DotChart(counts: days).docMarker("chart")
             }
         }
     }
@@ -383,6 +399,7 @@ struct ProblemSummary: View {
 struct ProjectPage: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ui: WidgetController
+    @Environment(\.docMode) private var docMode
     let projectID: String
 
     var body: some View {
@@ -397,18 +414,23 @@ struct ProjectPage: View {
                         MonoLabel(
                             text: "Project · since \(project.map { OverviewPage.shortDate($0.createdAt) } ?? "")",
                             size: 9, color: Ink.dim)
-                        Menu {
-                            Button("Rename") { ui.editingID = projectID }
-                            Button("Archive") { store.archiveProject(projectID) }
-                            Divider()
-                            Button("Delete Project…") { ui.confirmDeleteProject(projectID) }
-                        } label: {
+                        if docMode {  // the docs renderer can't draw a live menu
                             Image(systemName: "ellipsis.circle").font(.system(size: 12)).foregroundStyle(Ink.muted)
+                                .docMarker("projectMenu")
+                        } else {
+                            Menu {
+                                Button("Rename") { ui.editingID = projectID }
+                                Button("Archive") { store.archiveProject(projectID) }
+                                Divider()
+                                Button("Delete Project…") { ui.confirmDeleteProject(projectID) }
+                            } label: {
+                                Image(systemName: "ellipsis.circle").font(.system(size: 12)).foregroundStyle(Ink.muted)
+                            }
+                            .menuStyle(.borderlessButton)
+                            .menuIndicator(.hidden)
+                            .fixedSize()
+                            .help("Project options")
                         }
-                        .menuStyle(.borderlessButton)
-                        .menuIndicator(.hidden)
-                        .fixedSize()
-                        .help("Project options")
                     }
                     if ui.editingID == projectID {
                         RenameField(initial: project?.name ?? "", font: Typeface.mono(14)) { name in
@@ -426,13 +448,14 @@ struct ProjectPage: View {
             DotBar(done: count.done, total: count.total)
             ProblemSummary()
             AddField(prompt: "Add task", autofocus: true) { title in store.addTask(title, to: projectID) != nil }
+                .docMarker("addTask")
             if open.isEmpty {
                 MonoLabel(text: completed.isEmpty ? "Nothing here yet" : "All done", size: 10, color: Ink.dim)
                     .frame(maxWidth: .infinity, minHeight: Metrics.taskRow, alignment: .leading)
             }
             TaskList(tasks: open)
             if !completed.isEmpty {
-                CompletedToggle(count: completed.count)
+                CompletedToggle(count: completed.count).docMarker("completed")
                 if ui.showCompleted { TaskList(tasks: completed) }
             }
         }
