@@ -96,8 +96,16 @@ final class WidgetController: ObservableObject {
         takeKeyboard()
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) {
             [weak self] _ in
-            MainActor.assumeIsolated { self?.close() }
+            MainActor.assumeIsolated { self?.outsideClick(at: NSEvent.mouseLocation) }
         }
+    }
+
+    /// A click that went to another app. A click on our own menu bar icon can arrive here too (the
+    /// system draws menu bar items): closing on it let the icon's action reopen the drop-down at once,
+    /// so a second click on the icon never closed it. The icon's own action handles those clicks.
+    func outsideClick(at point: CGPoint) {
+        if icon.insetBy(dx: -2, dy: -2).contains(point) { return }
+        close()
     }
 
     /// A tab in the drop-down.

@@ -136,6 +136,20 @@
             icon.item.button?.performClick(nil)
             check(await until(ui.screen == .hidden), "a second click on the icon closes it")
 
+            // A real click on the icon can also arrive as an outside click (the system draws menu bar
+            // items), right before the icon's own action. It must still close, not close and reopen.
+            icon.item.button?.performClick(nil)
+            _ = await until(ui.screen == .menu(.overview))
+            let iconFrame2 = icon.frameOnScreen
+            ui.outsideClick(at: CGPoint(x: iconFrame2.midX, y: iconFrame2.midY))
+            icon.item.button?.performClick(nil)
+            await settle()
+            check(ui.screen == .hidden && !ui.panel.isVisible, "clicking the icon again closes it, even when it also counts as an outside click")
+            icon.item.button?.performClick(nil)
+            _ = await until(ui.screen == .menu(.overview))
+            ui.outsideClick(at: CGPoint(x: iconFrame2.minX - 300, y: iconFrame2.minY - 300))
+            check(await until(ui.screen == .hidden), "a click elsewhere still closes it")
+
             // A save that fails keeps what was typed and says so.
             icon.item.button?.performClick(nil)
             _ = await until(ui.screen == .menu(.overview))
