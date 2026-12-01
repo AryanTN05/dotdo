@@ -3,6 +3,7 @@ import DotdoCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: WidgetController?
+    private var menuBarIcon: MenuBarIcon?
     private var lockFD: Int32 = -1
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -33,9 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let store = Store(log: EventLog(url: home.appendingPathComponent("events.jsonl")))
         for problem in startupProblems { store.report(problem) }
-        let controller = WidgetController(store: store, positionKey: "pillOrigin:\(home.path)")
+        let controller = WidgetController(store: store)
         self.controller = controller
-        controller.show()
+        let menuBarIcon = MenuBarIcon(ui: controller)
+        self.menuBarIcon = menuBarIcon
 
         let center = NotificationCenter.default
         for name in [Notification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange] {
@@ -55,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         #if DEBUG
             if let out = env["DOTDO_SELFTEST"] {
-                SelfTest(ui: controller, store: store, outDir: URL(fileURLWithPath: out)).start()
+                SelfTest(ui: controller, icon: menuBarIcon, store: store, outDir: URL(fileURLWithPath: out)).start()
             }
         #endif
     }

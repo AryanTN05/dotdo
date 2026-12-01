@@ -71,35 +71,10 @@ enum Fonts {
     }
 }
 
-/// Fixed sizes. The panel's height is computed from these, so views must use the same numbers.
+/// Fixed row sizes shared by the drop-down's views.
 enum Metrics {
-    static let pill = CGSize(width: 232, height: 40)
-    static let width: CGFloat = 320
-    static let pad: CGFloat = 14
-    static let header: CGFloat = 36
-    static let divider: CGFloat = 14
-    static let banner: CGFloat = 26
-    static let projectRow: CGFloat = 34
     static let taskRow: CGFloat = 32
+    static let subtaskRow: CGFloat = 28
+    static let completedToggle: CGFloat = 34
     static let add: CGFloat = 40
-    static let maxHeight: CGFloat = 520
-    static let corner: CGFloat = 22
-
-    @MainActor
-    static func size(for screen: Screen, store: Store) -> CGSize {
-        let rows: Int
-        let rowHeight: CGFloat
-        switch screen {
-        case .pill:
-            return pill
-        case .projects:
-            rows = store.board.activeProjects.count
-            rowHeight = projectRow
-        case .project(let id):
-            rows = store.board.visibleTasks(in: id, since: store.dayStart).count
-            rowHeight = taskRow
-        }
-        let fixed = pad * 2 + header + divider + add + (store.problems.isEmpty ? 0 : banner)
-        return CGSize(width: width, height: min(fixed + CGFloat(max(rows, 1)) * rowHeight, maxHeight))
-    }
 }

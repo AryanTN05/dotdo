@@ -14,6 +14,10 @@ public struct TaskItem: Identifiable, Equatable, Sendable {
     public var title: String
     public let createdAt: Date
     public var completedAt: Date?
+    /// The main task this one is a subtask of; nil for a main task. One level only.
+    public var parentID: String? = nil
+    /// Marked as priority: listed first, with a marker.
+    public var flagged = false
     let seq: Int
 
     public var isDone: Bool { completedAt != nil }
@@ -64,10 +68,16 @@ public struct Board: Equatable, Sendable {
                 return "unknown project \(e.project ?? "(none)")"
             }
             guard let title = e.title else { return "missing title" }
+            if let parentID = e.parent {
+                guard let parent = tasks[parentID] else { return "unknown parent task \(parentID)" }
+                guard parent.projectID == projectID else { return "parent \(parentID) is in another project" }
+                guard parent.parentID == nil else { return "subtasks can't have subtasks (\(parentID))" }
+            }
             seq += 1
             usedIDs.insert(e.id)
             tasks[e.id] = TaskItem(
-                id: e.id, projectID: projectID, title: title, createdAt: e.ts, completedAt: nil, seq: seq)
+                id: e.id, projectID: projectID, title: title, createdAt: e.ts, completedAt: nil,
+                parentID: e.parent, seq: seq)
         case .taskRename:
             guard tasks[e.id] != nil else { return "unknown task \(e.id)" }
             guard let title = e.title else { return "missing title" }
@@ -81,6 +91,14 @@ public struct Board: Equatable, Sendable {
         case .taskDelete:
             guard tasks[e.id] != nil else { return "unknown task \(e.id)" }
             tasks[e.id] = nil
+            tasks = tasks.filter { $0.value.parentID != e.id }  // its subtasks go with it
+        case .taskFlag, .taskUnflag:
+            guard tasks[e.id] != nil else { return "unknown task \(e.id)" }
+            tasks[e.id]?.flagged = e.kind == .taskFlag
+        case .projectDelete:
+            guard projects[e.id] != nil else { return "unknown project \(e.id)" }
+            projects[e.id] = nil
+            tasks = tasks.filter { $0.value.projectID != e.id }  // its tasks go with it
         }
         return nil
     }
@@ -90,18 +108,13 @@ public struct Board: Equatable, Sendable {
         projects.values.filter { $0.archivedAt == nil }.sorted { $0.seq < $1.seq }
     }
 
-    /// Open tasks plus tasks completed since `dayStart`, in creation order so rows never jump when ticked.
-    public func visibleTasks(in projectID: String, since dayStart: Date) -> [TaskItem] {
-        tasks.values
-            .filter { $0.projectID == projectID && Self.isVisible($0, since: dayStart) }
-            .sorted { $0.seq < $1.seq }
-    }
-
-    /// Today's count for one project, or across all active projects when `projectID` is nil.
+    /// Today's count of main tasks (open, or done since `dayStart`) for one project, or across all
+    /// active projects when `projectID` is nil. Subtasks show their own progress on their main task.
     public func count(in projectID: String?, since dayStart: Date) -> DayCount {
         let scope: Set<String> = projectID.map { [$0] } ?? Set(activeProjects.map(\.id))
         var count = DayCount(done: 0, total: 0)
-        for task in tasks.values where scope.contains(task.projectID) && Self.isVisible(task, since: dayStart) {
+        for task in tasks.values
+        where task.parentID == nil && scope.contains(task.projectID) && Self.isVisible(task, since: dayStart) {
             count.total += 1
             if task.isDone { count.done += 1 }
         }

@@ -1,13 +1,12 @@
 import CoreGraphics
 
-/// Where the widget sits on screen. Pure functions, so they are tested without a window.
+/// Where the drop-down sits on screen. Pure functions, so they are tested without a window.
 public enum PanelGeometry {
-    /// The expanded panel shares the pill's corner that points at the nearest screen corner,
-    /// so it always opens towards the middle of the screen.
-    public static func expanded(from pill: CGRect, size: CGSize, in screen: CGRect, margin: CGFloat = 8) -> CGRect {
-        let x = pill.midX > screen.midX ? pill.maxX - size.width : pill.minX
-        let y = pill.midY > screen.midY ? pill.maxY - size.height : pill.minY
-        return clamp(CGRect(x: x, y: y, width: size.width, height: size.height), to: screen, margin: margin)
+    /// A drop-down under a menu bar icon: centred below it, `gap` points down, kept on screen.
+    /// The gap equals clamp's margin, so the panel doesn't jump when the menu bar meets the screen edge.
+    public static func below(_ icon: CGRect, size: CGSize, in screen: CGRect, gap: CGFloat = 8) -> CGRect {
+        let rect = CGRect(x: icon.midX - size.width / 2, y: icon.minY - gap - size.height, width: size.width, height: size.height)
+        return clamp(rect, to: screen)
     }
 
     /// Moves `rect` the least needed to keep it `margin` inside `screen`.

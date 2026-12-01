@@ -10,6 +10,9 @@ public enum EventKind: String, Sendable, CaseIterable {
     case taskDone = "task.done"
     case taskUndo = "task.undo"
     case taskDelete = "task.delete"
+    case taskFlag = "task.flag"
+    case taskUnflag = "task.unflag"
+    case projectDelete = "project.delete"
 }
 
 public struct Event: Equatable, Sendable {
@@ -22,10 +25,12 @@ public struct Event: Equatable, Sendable {
     public var project: String?
     /// Task title, for `task.add` and `task.rename`.
     public var title: String?
+    /// Parent task id, for a `task.add` that adds a subtask.
+    public var parent: String?
 
     public init(
         ts: Date, kind: EventKind, id: String,
-        name: String? = nil, project: String? = nil, title: String? = nil
+        name: String? = nil, project: String? = nil, title: String? = nil, parent: String? = nil
     ) {
         self.ts = ts
         self.kind = kind
@@ -33,6 +38,7 @@ public struct Event: Equatable, Sendable {
         self.name = name
         self.project = project
         self.title = title
+        self.parent = parent
     }
 }
 
@@ -70,6 +76,7 @@ public struct EventCodec {
         if let name = event.name { fields.append(("name", name)) }
         if let project = event.project { fields.append(("project", project)) }
         if let title = event.title { fields.append(("title", title)) }
+        if let parent = event.parent { fields.append(("parent", parent)) }
         return "{" + fields.map { "\(Self.quote($0.0)):\(Self.quote($0.1))" }.joined(separator: ",") + "}"
     }
 
@@ -88,10 +95,11 @@ public struct EventCodec {
             if raw.title == nil { return .failure(.missing("title")) }
         case .taskRename:
             if raw.title == nil { return .failure(.missing("title")) }
-        case .projectArchive, .taskDone, .taskUndo, .taskDelete:
+        case .projectArchive, .projectDelete, .taskDone, .taskUndo, .taskDelete, .taskFlag, .taskUnflag:
             break
         }
-        return .success(Event(ts: date, kind: kind, id: id, name: raw.name, project: raw.project, title: raw.title))
+        return .success(
+            Event(ts: date, kind: kind, id: id, name: raw.name, project: raw.project, title: raw.title, parent: raw.parent))
     }
 
     /// JSON string escaping: quote, backslash and control characters are the only ones JSON requires.
@@ -118,5 +126,6 @@ public struct EventCodec {
         let name: String?
         let project: String?
         let title: String?
+        let parent: String?
     }
 }

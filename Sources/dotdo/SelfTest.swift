@@ -1,19 +1,22 @@
 #if DEBUG
     import AppKit
     import DotdoCore
+    import SwiftUI
 
-    /// Debug builds only. Drives the real widget with synthetic mouse and key events sent to its own
-    /// window (no Accessibility permission needed), checks each result, captures the window, exits 0 or 1.
+    /// Debug builds only. Drives the real menu bar drop-down with its icon and synthetic key events sent
+    /// to its own window (no Accessibility permission needed), checks each result, exits 0 or 1.
     @MainActor
     final class SelfTest {
         private let ui: WidgetController
+        private let icon: MenuBarIcon
         private let store: Store
         private let outDir: URL
         private var failures: [String] = []
         private var lines: [String] = []
 
-        init(ui: WidgetController, store: Store, outDir: URL) {
+        init(ui: WidgetController, icon: MenuBarIcon, store: Store, outDir: URL) {
             self.ui = ui
+            self.icon = icon
             self.store = store
             self.outDir = outDir
         }
@@ -37,98 +40,131 @@
             if let t = store.addTask("Update Duplex topic note", to: duplex) { store.toggleTask(t) }
             store.addTask("Review cold-start PR", to: falcon)
             await settle()
+            check(ui.screen == .hidden && !ui.panel.isVisible, "starts with nothing on screen but the icon")
 
-            check(ui.screen == .pill, "starts as a pill")
-            check(ui.panel.frame.size == Metrics.pill, "pill is \(Metrics.pill.width)x\(Metrics.pill.height)")
-            capture("1-pill")
+            // Open from the icon: sized to content, right under the icon, holding the keyboard.
+            icon.item.button?.performClick(nil)
+            check(await until(ui.screen == .menu(.overview)), "icon opens the overview")
+            check(
+                ui.panel.frame.size == MenuBarView.fittingSize(tab: .overview, bodyHeight: ui.bodyHeight, store: store, ui: ui),
+                "drop-down is sized to its content (\(ui.panel.frame.size))")
+            let iconFrame = icon.frameOnScreen
+            let drop = ui.panel.frame
+            check(
+                drop.maxY == iconFrame.minY - 8 && drop.minX <= iconFrame.midX && iconFrame.midX <= drop.maxX,
+                "drop-down sits right under the icon (icon \(iconFrame), panel \(drop))")
+            check(await until(ui.panel.isKeyWindow), "drop-down takes the keyboard")
+            capture("1-overview")
 
-            click(at: center())
+            // Create a project by typing; its tab opens with the cursor in Add task.
             await settle()
-            check(ui.screen == .projects, "click on the pill opens the project list")
-            check(ui.panel.frame.size == Metrics.size(for: .projects, store: store), "panel is sized to its rows")
-            capture("2-projects")
-
-            click(at: rowPoint(0, rowHeight: Metrics.projectRow, x: Metrics.width / 2))
-            await settle()
-            check(ui.screen == .project(duplex), "click on a project row opens its tasks")
-
-            type("Write Experiments note")
+            type("Menu project")
             key(36, "\r")
+            check(await until(store.board.activeProjects.contains { $0.name == "Menu project" }), "typing a name + Return creates a project")
+            guard let made = store.board.activeProjects.first(where: { $0.name == "Menu project" }) else { return finish() }
+            check(await until(ui.screen == .menu(.project(made.id))), "the new project's tab opens")
             await settle()
-            let titles = store.board.visibleTasks(in: duplex, since: store.dayStart).map(\.title)
-            check(titles.last == "Write Experiments note", "typing + Return adds a task (focus was already in the field)")
+            type("First task")
+            key(36, "\r")
+            check(await until(store.board.openTasks(in: made.id).map(\.title) == ["First task"]), "typing + Return adds a task")
+
+            // Completed tasks leave the open list and wait, collapsed, under Completed.
+            ui.select(.project(duplex))
+            _ = await until(ui.screen == .menu(.project(duplex)))
+            check(!ui.showCompleted, "Completed starts collapsed")
+            let collapsed = ui.panel.frame.height
+            ui.showCompleted = true
             check(
-                ui.panel.frame.height == Metrics.size(for: .project(duplex), store: store).height,
-                "panel grows by one row")
-
-            let first = store.board.visibleTasks(in: duplex, since: store.dayStart)[0]
-            let box = rowPoint(0, rowHeight: Metrics.taskRow, x: Metrics.pad + 14)
-            click(at: box)
-            await settle()
-            check(store.board.tasks[first.id]?.isDone == true, "click on a checkbox completes the task")
-            click(at: box)
-            await settle()
-            check(store.board.tasks[first.id]?.isDone == false, "a second click undoes it")
-            click(at: box)
-            await settle()
-            capture("3-tasks")
-
-            key(53, "\u{1b}")
-            await settle()
-            check(ui.screen == .projects, "Esc goes back to the project list, even with the add field focused")
-            key(53, "\u{1b}")
-            await settle()
-            check(ui.screen == .pill, "Esc again collapses to the pill")
-
-            let before = ui.panel.frame.origin
-            drag(from: center(), by: CGSize(width: -150, height: -90))
-            await settle()
-            let after = ui.panel.frame.origin
-            check(ui.screen == .pill, "dragging the pill does not open it")
-            check(
-                abs(after.x - (before.x - 150)) < 1 && abs(after.y - (before.y - 90)) < 1,
-                "dragging moves the pill by the drag distance")
-            UserDefaults.standard.removeObject(forKey: ui.positionKey)  // don't leave test positions behind
-
-            do {
-                let contents = try store.log.read()
-                let kinds = contents.events.map(\.event.kind.rawValue)
-                check(contents.issues.isEmpty, "log has no bad lines")
-                let expected = [
-                    "project.add", "project.add", "task.add", "task.add", "task.add", "task.done", "task.add",
-                    "task.add", "task.done", "task.undo", "task.done",
-                ]
-                check(kinds == expected, "log holds every change in order: \(kinds.joined(separator: " "))")
-            } catch {
-                check(false, "log is readable: \(error.localizedDescription)")
+                await until(
+                    ui.panel.frame.height > collapsed + Metrics.taskRow - 1
+                        && ui.panel.frame.size
+                            == MenuBarView.fittingSize(
+                                tab: .project(duplex), bodyHeight: ui.bodyHeight, store: store, ui: ui)),
+                "opening Completed resizes the drop-down to fit (height \(collapsed) → \(ui.panel.frame.height))")
+            capture("2-project-completed-open")
+            if let first = store.board.openTasks(in: duplex).first {
+                store.toggleTask(first.id)
+                check(
+                    await until(store.board.completedTasks(in: duplex).first?.id == first.id
+                        && !store.board.openTasks(in: duplex).contains { $0.id == first.id }),
+                    "a ticked task moves from the open list to the top of Completed")
             }
-            check(store.problems.isEmpty, "no problems reported \(store.problems)")
 
-            // A save that fails must keep what was typed, add nothing, and say so.
-            click(at: center())
+            // Priority goes to the top; a subtask typed into its field sits under its task.
+            if let bench = store.board.openTasks(in: duplex).first(where: { $0.title.hasPrefix("Bench") }) {
+                store.toggleFlag(bench.id)
+                check(await until(store.board.openTasks(in: duplex).first?.id == bench.id), "a priority task moves to the top")
+                let before = ui.panel.frame.height
+                ui.addingSubtaskTo = bench.id
+                await settle()  // let the subtask field take focus
+                type("Step one")
+                key(36, "\r")
+                check(await until(store.board.subtasks(of: bench.id).map(\.title) == ["Step one"]), "typing + Return adds a subtask")
+                check(await until(ui.panel.frame.height > before), "the drop-down grows for the subtask")
+                key(53, "\u{1b}")
+                check(await until(ui.addingSubtaskTo == nil), "Esc closes the subtask field")
+                capture("3-priority-subtasks")
+                render(MenuBarView(tab: .project(duplex)), "3-project-render")
+            }
+            ui.showCompleted = false
+
+            // A project far taller than the screen stays on screen and scrolls instead of being cut off.
+            for i in 1...40 {
+                if let t = store.addTask("Old task \(i)", to: made.id) { store.toggleTask(t) }
+            }
+            ui.select(.project(made.id))
+            ui.showCompleted = true
+            let screenFrame = (ui.panel.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+            check(
+                await until(ui.bodyHeight != nil && screenFrame.contains(ui.panel.frame)),
+                "a very long Completed list stays on screen and scrolls (panel \(ui.panel.frame), screen \(screenFrame))")
+            capture("4-long-completed")
+            ui.showCompleted = false
+            check(await until(ui.bodyHeight == nil), "closing Completed goes back to the natural height")
+
+            // Deleting a project takes it off the tabs and the board.
+            store.deleteProject(made.id)
+            check(await until(store.board.projects[made.id] == nil), "a deleted project is gone")
+
+            // Esc walks back; the icon closes it.
+            key(53, "\u{1b}")
+            check(await until(ui.screen == .menu(.overview)), "Esc on a project goes back to the overview")
+            key(53, "\u{1b}")
+            check(await until(ui.screen == .hidden && !ui.panel.isVisible), "Esc on the overview closes the drop-down")
+            icon.item.button?.performClick(nil)
+            _ = await until(ui.screen == .menu(.overview))
+            icon.item.button?.performClick(nil)
+            check(await until(ui.screen == .hidden), "a second click on the icon closes it")
+
+            // A save that fails keeps what was typed and says so.
+            icon.item.button?.performClick(nil)
+            _ = await until(ui.screen == .menu(.overview))
+            ui.select(.project(falcon))
             await settle()
-            click(at: rowPoint(1, rowHeight: Metrics.projectRow, x: Metrics.width / 2))
-            await settle()
-            check(ui.screen == .project(falcon), "second project row opens Falcon")
             setMode(0o400)
             type("Will not save")
             key(36, "\r")
-            await settle()
+            _ = await until(store.problems.contains { $0.hasPrefix("Couldn't save") })
             let field = (ui.panel.firstResponder as? NSTextView)?.string
             check(field == "Will not save", "a failed save keeps the typed text (field: \(field ?? "nil"))")
             check(!store.board.tasks.values.contains { $0.title == "Will not save" }, "a failed save adds nothing")
             check(store.problems.contains { $0.hasPrefix("Couldn't save") }, "a failed save is reported in red")
             setMode(0o600)
-            key(53, "\u{1b}")
-            await settle()
-            key(53, "\u{1b}")
-            await settle()
+            render(MenuBarView(tab: .overview), "3-overview-render")
+            ui.close()
 
-            // A busy day with the red dot showing must still show the whole count.
-            for i in 1...9 { store.addTask("Extra \(i)", to: falcon) }
-            await settle()
-            check(ui.screen == .pill, "back to the pill")
-            capture("4-pill-busy")
+            do {
+                let contents = try store.log.read()
+                check(contents.issues.isEmpty, "log has no bad lines")
+                let kinds = contents.events.map(\.event.kind.rawValue)
+                let expected = [
+                    "project.add", "project.add", "task.add", "task.add", "task.add", "task.done", "task.add",
+                    "project.add", "task.add", "task.done", "task.flag", "task.add",
+                ] + Array(repeating: ["task.add", "task.done"], count: 40).flatMap { $0 } + ["project.delete"]
+                check(kinds == expected, "log holds every change in order: \(kinds.joined(separator: " "))")
+            } catch {
+                check(false, "log is readable: \(error.localizedDescription)")
+            }
             finish()
         }
 
@@ -141,37 +177,6 @@
         }
 
         // MARK: - Synthetic input
-
-        private func center() -> CGPoint {
-            CGPoint(x: ui.panel.frame.width / 2, y: ui.panel.frame.height / 2)
-        }
-
-        /// Row `index` of the list, in window coordinates (origin bottom-left).
-        private func rowPoint(_ index: Int, rowHeight: CGFloat, x: CGFloat) -> CGPoint {
-            let banner = store.problems.isEmpty ? 0 : Metrics.banner
-            let fromTop = Metrics.pad + Metrics.header + Metrics.divider + banner + rowHeight * (CGFloat(index) + 0.5)
-            return CGPoint(x: x, y: ui.panel.frame.height - fromTop)
-        }
-
-        private func mouse(_ type: NSEvent.EventType, _ point: CGPoint) {
-            guard
-                let event = NSEvent.mouseEvent(
-                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                    windowNumber: ui.panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
-            else { return check(false, "make \(type) event") }
-            ui.panel.sendEvent(event)
-        }
-
-        private func click(at point: CGPoint) {
-            mouse(.leftMouseDown, point)
-            mouse(.leftMouseUp, point)
-        }
-
-        private func drag(from point: CGPoint, by delta: CGSize) {
-            mouse(.leftMouseDown, point)
-            mouse(.leftMouseDragged, CGPoint(x: point.x + delta.width, y: point.y + delta.height))
-            mouse(.leftMouseUp, point)  // the window moved with the mouse, so it is back under the same spot
-        }
 
         private func key(_ code: UInt16, _ characters: String) {
             for type in [NSEvent.EventType.keyDown, .keyUp] {
@@ -194,6 +199,15 @@
             try? await Task.sleep(nanoseconds: 400_000_000)
         }
 
+        /// Waits up to 2 s for `condition`, so a busy Mac doesn't fail a check that would pass a moment later.
+        private func until(_ condition: @autoclosure () -> Bool) async -> Bool {
+            for _ in 0..<40 {
+                if condition() { return true }
+                try? await Task.sleep(nanoseconds: 50_000_000)
+            }
+            return condition()
+        }
+
         // MARK: - Results
 
         private func check(_ ok: Bool, _ what: String) {
@@ -204,6 +218,13 @@
         }
 
         private func capture(_ name: String) {
+            // Without Screen Recording permission there is nothing to capture; say so instead of failing.
+            guard CGPreflightScreenCaptureAccess() else {
+                let line = "SKIP  \(name).png: no Screen Recording permission for this process"
+                lines.append(line)
+                print(line)
+                return
+            }
             let path = outDir.appendingPathComponent("\(name).png").path
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -216,6 +237,22 @@
                     "captured \(name).png")
             } catch {
                 check(false, "capture \(name): \(error.localizedDescription)")
+            }
+        }
+
+        /// Draws a view to a PNG inside this process, which needs no Screen Recording permission.
+        /// Text fields come out as placeholder boxes; everything else is drawn as on screen.
+        private func render<V: View>(_ view: V, _ name: String) {
+            let renderer = ImageRenderer(
+                content: view.environmentObject(store).environmentObject(ui).environment(\.colorScheme, .dark))
+            renderer.scale = 2
+            guard let image = renderer.cgImage,
+                let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+            else { return check(false, "render \(name)") }
+            do {
+                try png.write(to: outDir.appendingPathComponent("\(name).png"))
+            } catch {
+                check(false, "save \(name): \(error.localizedDescription)")
             }
         }
 

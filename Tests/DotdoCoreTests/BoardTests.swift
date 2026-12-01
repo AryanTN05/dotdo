@@ -52,7 +52,6 @@ struct BoardTests {
         _ = b.apply(Event(ts: dayStart - 1, kind: .taskDone, id: "done-yesterday"))
         _ = b.apply(Event(ts: dayStart + 10, kind: .taskDone, id: "done-today"))
 
-        #expect(b.visibleTasks(in: "p-1", since: dayStart).map(\.id) == ["old-open", "done-today"])
         #expect(b.count(in: "p-1", since: dayStart) == DayCount(done: 1, total: 2))
         #expect(b.count(in: nil, since: dayStart) == DayCount(done: 1, total: 3))
 
@@ -61,11 +60,52 @@ struct BoardTests {
         #expect(b.count(in: nil, since: dayStart) == DayCount(done: 1, total: 2), "archived projects leave the total")
     }
 
-    @Test func orderIsCreationOrderSoTickedRowsDoNotJump() {
+    @Test func priorityTasksComeFirstThenCreationOrder() {
         var b = Board()
         _ = b.apply(Event(ts: t0, kind: .projectAdd, id: "p-1", name: "A"))
         for i in 1...4 { _ = b.apply(Event(ts: t0, kind: .taskAdd, id: "t-\(i)", project: "p-1", title: "\(i)")) }
-        _ = b.apply(Event(ts: t0 + 1, kind: .taskDone, id: "t-2"))
-        #expect(b.visibleTasks(in: "p-1", since: t0).map(\.id) == ["t-1", "t-2", "t-3", "t-4"])
+        #expect(b.apply(Event(ts: t0, kind: .taskFlag, id: "t-3")) == nil)
+        #expect(b.openTasks(in: "p-1").map(\.id) == ["t-3", "t-1", "t-2", "t-4"])
+        #expect(b.apply(Event(ts: t0, kind: .taskUnflag, id: "t-3")) == nil)
+        #expect(b.openTasks(in: "p-1").map(\.id) == ["t-1", "t-2", "t-3", "t-4"])
+        #expect(b.apply(Event(ts: t0, kind: .taskFlag, id: "t-404")) == "unknown task t-404")
+    }
+
+    @Test func subtasksStayUnderTheirTaskAndOutOfCounts() {
+        var b = Board()
+        _ = b.apply(Event(ts: t0, kind: .projectAdd, id: "p-1", name: "A"))
+        _ = b.apply(Event(ts: t0, kind: .projectAdd, id: "p-2", name: "B"))
+        _ = b.apply(Event(ts: t0, kind: .taskAdd, id: "t-1", project: "p-1", title: "main"))
+        #expect(b.apply(Event(ts: t0, kind: .taskAdd, id: "s-1", project: "p-1", title: "sub", parent: "t-1")) == nil)
+        #expect(b.apply(Event(ts: t0, kind: .taskAdd, id: "s-2", project: "p-1", title: "sub", parent: "t-1")) == nil)
+        _ = b.apply(Event(ts: t0 + 1, kind: .taskDone, id: "s-1"))
+
+        #expect(b.subtasks(of: "t-1").map(\.id) == ["s-1", "s-2"], "done subtasks stay under their task")
+        #expect(b.openTasks(in: "p-1").map(\.id) == ["t-1"])
+        #expect(b.completedTasks(in: "p-1").isEmpty, "a done subtask isn't a completed main task")
+        #expect(b.count(in: "p-1", since: t0) == DayCount(done: 0, total: 1))
+
+        #expect(b.apply(Event(ts: t0, kind: .taskAdd, id: "x", project: "p-1", title: "x", parent: "s-1"))
+            == "subtasks can't have subtasks (s-1)")
+        #expect(b.apply(Event(ts: t0, kind: .taskAdd, id: "x", project: "p-2", title: "x", parent: "t-1"))
+            == "parent t-1 is in another project")
+        #expect(b.apply(Event(ts: t0, kind: .taskAdd, id: "x", project: "p-1", title: "x", parent: "t-404"))
+            == "unknown parent task t-404")
+    }
+
+    @Test func deletingATaskOrProjectTakesWhatBelongsToIt() {
+        var b = Board()
+        _ = b.apply(Event(ts: t0, kind: .projectAdd, id: "p-1", name: "A"))
+        _ = b.apply(Event(ts: t0, kind: .projectAdd, id: "p-2", name: "B"))
+        _ = b.apply(Event(ts: t0, kind: .taskAdd, id: "t-1", project: "p-1", title: "main"))
+        _ = b.apply(Event(ts: t0, kind: .taskAdd, id: "s-1", project: "p-1", title: "sub", parent: "t-1"))
+        _ = b.apply(Event(ts: t0, kind: .taskAdd, id: "t-2", project: "p-2", title: "other"))
+
+        #expect(b.apply(Event(ts: t0, kind: .taskDelete, id: "t-1")) == nil)
+        #expect(b.tasks["s-1"] == nil, "its subtasks go with it")
+        #expect(b.apply(Event(ts: t0, kind: .projectDelete, id: "p-2")) == nil)
+        #expect(b.projects["p-2"] == nil && b.tasks["t-2"] == nil)
+        #expect(b.apply(Event(ts: t0, kind: .projectAdd, id: "p-2", name: "again")) == "id p-2 already used")
+        #expect(b.apply(Event(ts: t0, kind: .projectDelete, id: "p-2")) == "unknown project p-2")
     }
 }

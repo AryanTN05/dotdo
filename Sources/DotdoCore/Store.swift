@@ -88,6 +88,26 @@ public final class Store: ObservableObject {
         record(Event(ts: stamp(), kind: task.isDone ? .taskUndo : .taskDone, id: id))
     }
 
+    /// Adds a subtask under a main task, in the same project.
+    @discardableResult
+    public func addSubtask(_ raw: String, to parentID: String) -> String? {
+        guard let title = Self.clean(raw), let parent = board.tasks[parentID] else { return nil }
+        let id = newID(prefix: "t")
+        let event = Event(ts: stamp(), kind: .taskAdd, id: id, project: parent.projectID, title: title, parent: parentID)
+        return record(event) ? id : nil
+    }
+
+    /// Marks a task as priority, or clears it.
+    public func toggleFlag(_ id: String) {
+        guard let task = board.tasks[id] else { return }
+        record(Event(ts: stamp(), kind: task.flagged ? .taskUnflag : .taskFlag, id: id))
+    }
+
+    /// Removes a project and all its tasks from the app. The log keeps their history.
+    public func deleteProject(_ id: String) {
+        record(Event(ts: stamp(), kind: .projectDelete, id: id))
+    }
+
     public func deleteTask(_ id: String) {
         record(Event(ts: stamp(), kind: .taskDelete, id: id))
     }
