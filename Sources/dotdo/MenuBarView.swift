@@ -59,8 +59,20 @@ struct MenuBarView: View {
 
     @MainActor
     private static func measure<V: View>(_ view: V, store: Store, ui: WidgetController) -> CGSize {
-        let hosted = view.environmentObject(store).environmentObject(ui).environment(\.colorScheme, .dark)
-        return NSHostingView(rootView: hosted).fittingSize
+        Measurer.shared.size(of: view.environmentObject(store).environmentObject(ui).environment(\.colorScheme, .dark))
+    }
+}
+
+/// Measures views off screen with one reused hosting controller. A new NSHostingView per measurement
+/// (up to three per change) left ~19 MB of freed-but-held allocator memory after a few uses.
+@MainActor
+final class Measurer {
+    static let shared = Measurer()
+    private let host = NSHostingController(rootView: AnyView(EmptyView()))
+
+    func size<V: View>(of view: V) -> CGSize {
+        host.rootView = AnyView(view)
+        return host.sizeThatFits(in: CGSize(width: MenuBarView.width, height: .greatestFiniteMagnitude))
     }
 }
 

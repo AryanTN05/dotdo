@@ -42,6 +42,30 @@
             await settle()
             check(ui.screen == .hidden && !ui.panel.isVisible, "starts with nothing on screen but the icon")
 
+            // Memory: what opening the drop-down costs, and what closing gives back.
+            let atStart = footprintMB()
+            icon.item.button?.performClick(nil)
+            _ = await until(ui.screen == .menu(.overview))
+            await settle()
+            let whileOpen = footprintMB()
+            icon.item.button?.performClick(nil)
+            _ = await until(ui.screen == .hidden)
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            let afterClose = footprintMB()
+            for _ in 1...5 {
+                icon.item.button?.performClick(nil)
+                _ = await until(ui.screen == .menu(.overview))
+                icon.item.button?.performClick(nil)
+                _ = await until(ui.screen == .hidden)
+            }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            let afterCycles = footprintMB()
+            let memory = String(
+                format: "MEM  start %.1f MB · open %.1f MB · 1 s after close %.1f MB · after 5 more cycles %.1f MB",
+                atStart, whileOpen, afterClose, afterCycles)
+            lines.append(memory)
+            print(memory)
+
             // Open from the icon: sized to content, right under the icon, holding the keyboard.
             icon.item.button?.performClick(nil)
             check(await until(ui.screen == .menu(.overview)), "icon opens the overview")
@@ -207,6 +231,18 @@
 
         private func type(_ text: String) {
             for ch in text { key(0, String(ch)) }
+        }
+
+        /// This process's memory as Activity Monitor and `footprint` report it (phys_footprint).
+        private func footprintMB() -> Double {
+            var info = task_vm_info_data_t()
+            var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+            let result = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                    task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+                }
+            }
+            return result == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : -1
         }
 
         private func settle() async {
