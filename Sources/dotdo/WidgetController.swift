@@ -71,6 +71,7 @@ final class WidgetController: ObservableObject {
 
     init(store: Store) {
         self.store = store
+        // One view for the app's life: rebuilding it on every open churned the allocator and kept growing.
         let hosting = NSHostingView(rootView: RootView().environmentObject(store).environmentObject(self))
         hosting.sizingOptions = []  // the controller sets the frame; SwiftUI must not fight it
         panel.contentView = hosting
@@ -125,6 +126,9 @@ final class WidgetController: ObservableObject {
         outsideClicks = nil
         layout()
         releaseKeyboard()
+        // Closed is the usual state: hand the allocator's free pages back to macOS so they stop
+        // counting against dotdo.
+        DispatchQueue.main.async { malloc_zone_pressure_relief(nil, 0) }
     }
 
     func escape() {
