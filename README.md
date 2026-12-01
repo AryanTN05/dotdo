@@ -4,6 +4,8 @@ A small black-and-white to-do app for the macOS menu bar, in the style of Nothin
 
 ## Set up on your Mac
 
+> **Using an AI agent** (Claude Code, Codex, Cursor…)? Give it [`AGENT_SETUP.md`](AGENT_SETUP.md). It does every step below for you.
+
 **You need:** macOS 14 or later, and Apple's Command Line Tools (Xcode is not needed).
 
 ```bash
