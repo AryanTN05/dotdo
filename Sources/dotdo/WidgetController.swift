@@ -76,14 +76,11 @@ final class WidgetController: ObservableObject {
         panel.contentView = hosting
         panel.onEscape = { [weak self] in self?.escape() }
 
-        // Rows added or removed change the drop-down's height.
-        store.objectWillChange
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.layout() }
-            .store(in: &subscriptions)
-        // Opening Completed, a subtask field or a rename changes the height too, not only data changes.
-        objectWillChange
-            .receive(on: RunLoop.main)
+        // Data changes (rows added or removed) and UI changes (Completed, a subtask field, a rename) both
+        // change the height. One action often publishes several changes; measuring is the costly part,
+        // so they are merged into one layout pass.
+        store.objectWillChange.merge(with: objectWillChange)
+            .debounce(for: .milliseconds(1), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.layout() }
             .store(in: &subscriptions)
     }
