@@ -38,6 +38,7 @@ struct AddField: View {
     let onSubmit: (String) -> Bool
     @State private var text = ""
     @FocusState private var focused: Bool
+    @Environment(\.docMode) private var docMode
 
     var body: some View {
         let empty = text.trimmingCharacters(in: .whitespaces).isEmpty
@@ -45,13 +46,16 @@ struct AddField: View {
             Text("+").font(Typeface.mono(14)).foregroundStyle(focused ? Ink.ink : Ink.muted)
             ZStack(alignment: .leading) {
                 if text.isEmpty { MonoLabel(text: prompt, color: Ink.dim).allowsHitTesting(false) }
-                TextField("", text: $text)
-                    .textFieldStyle(.plain)
-                    .font(Typeface.sans(13))
-                    .foregroundStyle(Ink.ink)
-                    .focused($focused)
-                    .onSubmit(submit)
+                if !docMode {  // the docs renderer can't draw a live text field
+                    TextField("", text: $text)
+                        .textFieldStyle(.plain)
+                        .font(Typeface.sans(13))
+                        .foregroundStyle(Ink.ink)
+                        .focused($focused)
+                        .onSubmit(submit)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             // A visible button, so adding doesn't depend on knowing to press Return.
             Button(action: submit) {
                 Text("ADD").font(Typeface.mono(10, weight: 600)).tracking(1)
