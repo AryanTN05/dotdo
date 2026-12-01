@@ -19,6 +19,26 @@ struct StoreTests {
         #expect(reopened.board.tasks[t]?.completedAt != nil)
     }
 
+    @Test func subtasksPriorityAndDeletesSurviveARestart() throws {
+        let url = try tempDir().appendingPathComponent("events.jsonl")
+        let store = Store(log: EventLog(url: url))
+        let p = try #require(store.addProject("A"))
+        let gone = try #require(store.addProject("B"))
+        store.addTask("in B", to: gone)
+        let t = try #require(store.addTask("main", to: p))
+        let s = try #require(store.addSubtask("step 1", to: t))
+        store.toggleFlag(t)
+        store.deleteProject(gone)
+        #expect(store.addSubtask("nested", to: s) == nil, "one level of subtasks only")
+
+        let reopened = Store(log: EventLog(url: url))
+        #expect(reopened.board == store.board)
+        #expect(reopened.board.tasks[s]?.parentID == t)
+        #expect(reopened.board.tasks[t]?.flagged == true)
+        #expect(reopened.board.projects[gone] == nil)
+        #expect(reopened.problems.isEmpty)
+    }
+
     @Test func timestampsAreWholeSeconds() throws {
         let url = try tempDir().appendingPathComponent("events.jsonl")
         let store = Store(log: EventLog(url: url), now: { Date(timeIntervalSince1970: 1_795_000_000.73) })
@@ -103,7 +123,7 @@ struct StoreTests {
 
         clock = lateNight.addingTimeInterval(120)  // 00:01 next day
         store.refreshDay()
-        #expect(store.board.visibleTasks(in: p, since: store.dayStart).map(\.id) == [open])
+        #expect(store.board.openTasks(in: p).map(\.id) == [open])
         #expect(store.board.count(in: nil, since: store.dayStart) == DayCount(done: 0, total: 1))
     }
 }

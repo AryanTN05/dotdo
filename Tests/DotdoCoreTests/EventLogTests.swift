@@ -19,6 +19,13 @@ struct EventLogTests {
         #expect(line == #"{"ts":"2026-11-18T16:36:40+05:30","ev":"task.add","id":"t-1","project":"p-1","title":"Ship it"}"#)
     }
 
+    @Test func subtaskParentIsWrittenAfterTheOtherKeys() throws {
+        let codec = EventCodec(timeZone: kolkata)
+        let line = codec.encode(Event(ts: t0, kind: .taskAdd, id: "s-1", project: "p-1", title: "x", parent: "t-1"))
+        #expect(line == #"{"ts":"2026-11-18T16:36:40+05:30","ev":"task.add","id":"s-1","project":"p-1","title":"x","parent":"t-1"}"#)
+        #expect(try codec.decode(Data(line.utf8)).get().parent == "t-1")
+    }
+
     @Test func roundTripKeepsAwkwardText() throws {
         let log = EventLog(url: try tempDir().appendingPathComponent("events.jsonl"))
         let awkward = "say \"hi\" \\ tab\there\nnew line ✓ 日本 \u{1}"

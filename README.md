@@ -1,30 +1,38 @@
 # dotdo
 
-A tiny black-and-white to-do widget for macOS, in the style of Nothing's dot-matrix UI. It sits on top of your windows as a small pill. Click it to see your projects, then click a project to see its tasks. Everything stays on this Mac, in one log file that records when each project and task was added and completed.
+A small black-and-white to-do app in the macOS menu bar, in the style of Nothing's dot-matrix UI. Click its icon and a panel drops down with your projects, their tasks and a few stats. Everything stays on this Mac, in one log file that records when each project and task was added, completed or changed.
 
 ```
-╭──────────────────────────────────╮
-│ ●○○○                      1/4    │   ← pill: one dot per task today, done/total
-╰──────────────────────────────────╯
+menu bar:  ⁙ 1/4        ← dot-grid icon and today's done/total
+              │
+   ╭──────────▼──────────────────────────╮
+   │ OVERVIEW  DUPLEX  FALCON          ≡ │
+   │ WED 2 DEC                      1/4  │
+   │ + NEW PROJECT                  ADD  │
+   │ DUPLEX ············●●●●●○○○○  1/3   │
+   ╰─────────────────────────────────────╯
 ```
 
 ## Use
 
 | Do this | To get this |
 |---|---|
-| Click the pill | Open the project list |
-| Drag the pill | Move it (the position is remembered) |
-| Click a project | Open its tasks |
-| Type in **+ NEW PROJECT** or **+ ADD TASK**, then Return | Add it (the cursor stays for the next one) |
-| Click a circle | Mark the task done; click again to undo |
-| Esc, ←, or click the header | Go back one level |
-| Esc on the project list, or click anywhere outside | Collapse to the pill |
-| Right-click a row | Rename; Archive (project) or Delete (task) |
-| Right-click the pill or a header | Reveal Log in Finder, Reload Log, Quit |
+| Click the icon | Open the drop-down; click again, press Esc or click outside to close |
+| Type in **+ NEW PROJECT**, Return or ADD | A new project; its tab opens |
+| Click a project or its tab | Its tasks |
+| Type in **+ ADD TASK**, Return or ADD | A new task (the cursor stays for the next one) |
+| Click a circle | Mark it done; it moves to **COMPLETED** at the bottom (click that to show or hide) |
+| Hover a task: `!` | Mark as priority: it goes to the top, with a bar and bold title |
+| Hover a task: `+` | Add a subtask under it (one level). Subtasks have their own circles |
+| Hover a task: trash | Delete it and its subtasks |
+| Double-click a name, or right-click | Rename |
+| Project ⓘ menu or right-click a project | Rename, Archive, Delete Project… (asks first) |
+| ≡ at the top right | Reveal Log in Finder, Reload Log ⌘R, About, Quit ⌘Q |
+| Esc | Close a field, then go back a level, then close |
 
-**Days:** open tasks carry over to the next day. Tasks completed today stay visible, dimmed and with their time, until midnight. After that they leave the list but remain in the log.
+**Counts** like `1/4` count main tasks for today: open ones plus those completed today. Subtasks show their own progress on their task (`1/3`).
 
-**Problems are loud:** if the log has a bad line or a save fails, a red dot appears on the pill and a red line appears in the panel. Hover it to read the details, or click it to open the log. Errors also go to `~/Library/Logs/dotdo.log`.
+**Problems are loud:** if the log has a bad line or a save fails, a red line appears in the drop-down and ` !` next to the menu bar count. Click the line for the details. A failed save keeps what you typed. Errors also go to `~/Library/Logs/dotdo.log`.
 
 ## Data
 
@@ -36,7 +44,7 @@ A tiny black-and-white to-do widget for macOS, in the style of Nothing's dot-mat
 {"ts":"2026-11-26T14:32:10+05:30","ev":"task.done","id":"t-ecd8cf3c26"}
 ```
 
-Events: `project.add`, `project.rename`, `project.archive`, `task.add`, `task.rename`, `task.done`, `task.undo`, `task.delete`. The app rebuilds its state from this file at launch.
+Events: `project.add`, `project.rename`, `project.archive`, `project.delete`, `task.add` (with `"parent"` for a subtask), `task.rename`, `task.done`, `task.undo`, `task.flag` / `task.unflag` (priority), `task.delete`. The app rebuilds its state from this file at launch. Deleting a task or project removes it from the app; its lines stay in the log.
 
 You can query it directly, for example to list everything completed in November:
 
@@ -58,13 +66,13 @@ scripts/uninstall.sh   # removes the app and login item; keeps your data
 ## Develop
 
 ```
-scripts/test.sh        # unit tests for the log, state, store and geometry (Swift Testing)
-scripts/selftest.sh    # runs the real widget against a temp folder: clicks, types, ticks, drags,
-                       # checks each step and the log, and saves window captures to build/selftest/
+scripts/test.sh        # unit tests for the log, state, stats, store and geometry (Swift Testing)
+scripts/selftest.sh    # runs the real app against a temp folder: opens the drop-down from its icon, types
+                       # projects, tasks and subtasks, checks sizes, Esc and the log; captures to build/selftest/
 scripts/build.sh       # build/release/dotdo.app (scripts/build.sh debug for a debug build)
 ```
 
-Layout: `Sources/DotdoCore` holds the log, state and store, with no UI and full tests. `Sources/dotdo` holds the panel and SwiftUI views. The self-test is compiled into debug builds only.
+Layout: `Sources/DotdoCore` holds the log, state, stats and store, with no UI and full tests. `Sources/dotdo` holds the menu bar icon, the drop-down panel and its SwiftUI views. The self-test is compiled into debug builds only. The self-test briefly shows a test icon and panel on screen.
 
 ## Design
 
@@ -75,4 +83,4 @@ Layout: `Sources/DotdoCore` holds the log, state and store, with no UI and full 
   - [Geist](https://github.com/vercel/geist-font) for task text.
   - All three use the SIL Open Font License; the license texts are in `Resources/Fonts/`.
   - Nothing's own NDot font is licensed only for Nothing brand material, so it is not used.
-- **Window:** a borderless panel that never activates the app. You keep typing in your own app until you click into a field. It floats on every Space and over full-screen apps.
+- **Window:** a borderless panel under the menu bar icon, on every Space and over full-screen apps. It takes the keyboard while open (so typing reaches its fields) and gives it back to your previous app when it closes. When a page is taller than the screen, the page scrolls and the tabs stay put.
