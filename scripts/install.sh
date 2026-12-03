@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds a release copy, installs it to ~/Applications, and starts it now and at every login.
-# Your data is never touched: it lives in ~/Library/Application Support/dotdo/.
+# Your data is never touched: it lives in iCloud Drive/dotdo/ (or ~/Library/Application Support/dotdo/
+# without iCloud Drive).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 LABEL=local.dotdo
@@ -21,6 +22,7 @@ for _ in $(seq 1 25); do pgrep -x dotdo >/dev/null || break; sleep 0.2; done
 mkdir -p "$HOME/Applications" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 rm -rf "$APP"
 cp -R "$BUILT" "$APP"
+rm -rf "$BUILT"  # keep one copy of the app on this Mac: the installed one
 
 cat > "$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -48,4 +50,8 @@ if ! pgrep -f "$APP/Contents/MacOS/dotdo" >/dev/null; then
     exit 1
 fi
 echo "dotdo is running from $APP and starts at login."
-echo "Data: $HOME/Library/Application Support/dotdo/events.jsonl   Errors: $LOG"
+if [ -d "$HOME/Library/Mobile Documents/com~apple~CloudDocs" ]; then
+    echo "Data: iCloud Drive/dotdo/events.jsonl (synced through iCloud Drive)   Errors: $LOG"
+else
+    echo "Data: $HOME/Library/Application Support/dotdo/events.jsonl   Errors: $LOG"
+fi
