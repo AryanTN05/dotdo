@@ -10,6 +10,6 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/dotdo"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
+if [ -f Resources/AppIcon.icns ]; then cp Resources/AppIcon.icns "$APP/Contents/Resources/"; fi  # made by make-icon.sh
 codesign --force --sign - "$APP"  # ad-hoc signature: enough to run locally
 echo "$APP"

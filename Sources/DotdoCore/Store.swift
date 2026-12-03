@@ -11,6 +11,8 @@ public final class Store: ObservableObject {
     /// False when the log could not be read: writing then would build on a state we never saw.
     public private(set) var canWrite = true
     public let log: EventLog
+    /// The log file as last read or written here. A different stamp means another device changed it.
+    private var seen: FileStamp?
     private let now: () -> Date
     private let calendar: Calendar
 
@@ -39,8 +41,24 @@ public final class Store: ObservableObject {
         }
         board = rebuilt
         problems = found
+        seen = log.stamp()
         for problem in found { NSLog("dotdo: %@", problem) }
         refreshDay()
+    }
+
+    /// Picks up changes another device made through iCloud: merges any conflicting copies, then
+    /// reloads if the file changed since this app last read or wrote it. Cheap when nothing changed.
+    public func syncIfChanged() {
+        if log.hasConflicts {
+            do {
+                let merged = try log.resolveConflicts()
+                NSLog("dotdo: merged %d conflicting cop%@ of the log", merged, merged == 1 ? "y" : "ies")
+            } catch {
+                report("Couldn't merge iCloud's copies of the log: \(error.localizedDescription)")
+                return
+            }
+        }
+        if log.stamp() != seen { reload() }
     }
 
     /// Call when the date may have changed (midnight, wake from sleep).
@@ -120,6 +138,7 @@ public final class Store: ObservableObject {
             report("Not saved: the log could not be read. Fix it, then choose Reload Log.")
             return false
         }
+        syncIfChanged()  // build on the other device's latest changes, not an old screen
         var next = board
         if let why = next.apply(event) {
             report("Not saved (\(event.kind.rawValue)): \(why)")
@@ -136,6 +155,7 @@ public final class Store: ObservableObject {
             return false
         }
         board = next
+        seen = log.stamp()
         refreshDay()
         return true
     }

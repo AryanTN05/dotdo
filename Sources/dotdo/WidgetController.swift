@@ -10,7 +10,8 @@ enum Screen: Equatable {
     case menu(MenuTab)
 }
 
-/// Borderless, floats above other windows on every Space and over full-screen apps.
+/// Borderless, floats above other windows on every Space and over full-screen apps. It has the system
+/// window shadow, drawn around the rounded, translucent panel.
 final class WidgetPanel: NSPanel {
     var onEscape: (() -> Void)?
 
@@ -23,7 +24,7 @@ final class WidgetPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = false
+        hasShadow = true
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         isMovable = false
@@ -91,6 +92,7 @@ final class WidgetController: ObservableObject {
     /// The menu bar icon: opens the drop-down under `icon`, or closes it if it is open.
     func toggle(below icon: CGRect) {
         guard screen == .hidden else { return close() }
+        store.syncIfChanged()  // show the iPhone's latest changes the moment it opens
         self.icon = icon
         screen = .menu(.overview)
         layout()
@@ -99,6 +101,12 @@ final class WidgetController: ObservableObject {
             [weak self] _ in
             MainActor.assumeIsolated { self?.outsideClick(at: NSEvent.mouseLocation) }
         }
+    }
+
+    /// Brings an open drop-down to the front with the keyboard.
+    func takeKeyboardIfOpen() {
+        guard screen != .hidden else { return }
+        takeKeyboard()
     }
 
     /// A click that went to another app. A click on our own menu bar icon can arrive here too (the
@@ -138,7 +146,7 @@ final class WidgetController: ObservableObject {
             return
         }
         switch screen {
-        case .menu(.project): select(.overview)
+        case .menu(.project), .menu(.insights): select(.overview)
         case .menu(.overview): close()
         case .hidden: break
         }
@@ -190,7 +198,11 @@ final class WidgetController: ObservableObject {
         }
         if bodyHeight != body { bodyHeight = body }  // publishes; the next layout pass finds nothing to change
         let frame = PanelGeometry.below(icon, size: size, in: visible)
-        if panel.frame != frame { panel.setFrame(frame, display: true) }
+        if panel.frame != frame {
+            panel.setFrame(frame, display: true)
+            // The shadow follows the panel's drawn shape, so redo it once the new size has drawn.
+            DispatchQueue.main.async { [weak self] in self?.panel.invalidateShadow() }
+        }
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
 

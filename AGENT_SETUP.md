@@ -11,12 +11,12 @@ You are installing **dotdo**, a menu bar to-do app for macOS, for the user. Do e
 4. **Install:** `scripts/install.sh`. It builds dotdo (1–2 minutes), copies it to `~/Applications`, and starts it now and at every login. If macOS shows "Background Items Added", tell the user it's dotdo's login item and is expected.
 5. **Check it works:**
    - `pgrep -x dotdo` must print a number.
-   - Ask the user to confirm they see a dot-grid icon with a count, like `0/0`, in the menu bar.
+   - Ask the user to confirm they see a ✓. (check and dot) icon with a count, like `0/0`, in the menu bar.
    - If either fails, show the last lines of `~/Library/Logs/dotdo.log`.
 6. **Hand over:** tell the user to click the icon, type a project name and press Return, then add tasks. The README has a picture guide.
 
 **Rules**
 - Don't change the code.
-- Never delete `~/Library/Application Support/dotdo/`: it holds the user's tasks.
+- Never delete `iCloud Drive/dotdo/` (`~/Library/Mobile Documents/com~apple~CloudDocs/dotdo/`) or `~/Library/Application Support/dotdo/`: they hold the user's tasks.
 - **Update:** `git pull && scripts/install.sh`
 - **Remove:** `scripts/uninstall.sh`. It keeps the user's tasks.

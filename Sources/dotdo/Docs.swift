@@ -1,54 +1,6 @@
+import AppKit
 import DotdoCore
 import SwiftUI
-
-// Hooks for the README screenshots (scripts/make-docs.sh). In normal use they do nothing: docMode is
-// false and a marker only records where its view is.
-
-private struct DocModeKey: EnvironmentKey { static let defaultValue = false }
-private struct DocActionsKey: EnvironmentKey { static let defaultValue: String? = nil }
-
-extension EnvironmentValues {
-    /// Rendering for the docs: text fields and pop-up menus draw as static look-alikes, because the
-    /// off-screen renderer can't draw AppKit-backed controls.
-    var docMode: Bool {
-        get { self[DocModeKey.self] }
-        set { self[DocModeKey.self] = newValue }
-    }
-
-    /// The task whose hover icons are drawn in the docs (there is no mouse to hover).
-    var docShowActionsFor: String? {
-        get { self[DocActionsKey.self] }
-        set { self[DocActionsKey.self] = newValue }
-    }
-}
-
-/// Where a numbered callout's arrow ends, or where its legend entry sits.
-struct DocAnchor {
-    let bounds: Anchor<CGRect>
-    let point: UnitPoint
-}
-
-enum DocAnchorID: Hashable {
-    case target(String)
-    case legend(String)
-}
-
-struct DocAnchors: PreferenceKey {
-    static let defaultValue: [DocAnchorID: DocAnchor] = [:]
-    static func reduce(value: inout [DocAnchorID: DocAnchor], nextValue: () -> [DocAnchorID: DocAnchor]) {
-        value.merge(nextValue()) { $1 }
-    }
-}
-
-extension View {
-    /// Marks this view as the target of the README callout named `id`. Adds to markers inside it
-    /// rather than replacing them (a marked tab bar still holds the marked settings button).
-    func docMarker(_ id: String, at point: UnitPoint = .trailing, if active: Bool = true) -> some View {
-        transformAnchorPreference(key: DocAnchors.self, value: .bounds) { value, anchor in
-            if active { value[.target(id)] = DocAnchor(bounds: anchor, point: point) }
-        }
-    }
-}
 
 #if DEBUG
     /// Renders the README screenshots from sample data, then quits. Run by scripts/make-docs.sh.
@@ -70,10 +22,15 @@ extension View {
             guard let duplex = store.addProject("Duplex"), let falcon = store.addProject("Falcon"),
                 let home = store.addProject("Home")
             else { return fail("seed projects") }
-            for daysAgo in [21, 18, 18, 15, 12, 12, 12, 9, 8, 6, 6, 4, 3, 3, 3, 1, 1] {
-                clock = now.addingTimeInterval(-Double(daysAgo) * 86_400)
-                if let t = store.addTask("Earlier work", to: falcon) { store.toggleTask(t) }
+            // History for the charts: busier lately, at different hours of the day.
+            let history = [130, 121, 118, 104, 99, 92, 90, 84, 77, 75, 70, 63, 61, 56, 49, 47, 44, 42, 37, 35, 33,
+                           28, 27, 21, 20, 18, 18, 15, 14, 12, 12, 12, 9, 8, 7, 6, 6, 4, 3, 3, 3, 1, 1]
+            for (i, daysAgo) in history.enumerated() {
+                clock = now.addingTimeInterval(-Double(daysAgo) * 86_400 - Double((i * 5) % 9) * 3_600)
+                if let t = store.addTask("Earlier work", to: [falcon, home][i % 2]) { store.toggleTask(t) }
             }
+            clock = now.addingTimeInterval(-9 * 86_400)
+            store.addTask("Renew passport", to: home)
             clock = now.addingTimeInterval(-3_600)
             store.addTask("Review cold-start PR", to: falcon)
             store.addTask("Bench B200 kernels", to: falcon)
@@ -92,32 +49,47 @@ extension View {
                     panel: MenuBarView(tab: .overview),
                     right: [
                         (1, "icon", "Menu bar icon", "Click to open the drop-down; click again or press Esc to close. Shows today's done/total."),
-                        (2, "tabs", "Tabs", "Overview, then one tab per project."),
-                        (3, "settings", "Settings ≡", "Reveal Log in Finder, Reload Log, About, Quit."),
-                        (4, "newProject", "New project", "Type a name, press Return or ADD. Its tab opens."),
+                        (2, "tabs", "Tabs", "Overview, Insights, then a tab for each of your first projects, in their colours."),
+                        (3, "settings", "Settings ⚙", "Reveal Log in Finder, Reload Log, About, Quit."),
+                        (4, "newProject", "New project", "Type a name, press Return or Add. Its tab opens."),
                         (5, "projectBar", "A project", "Today's progress. Click to open it; right-click to archive or delete."),
                         (6, "stats", "Stats", "Done today, open tasks, streak, last 7 and 30 days."),
-                        (7, "chart", "30 days", "One column of dots per day: tasks completed."),
+                        (7, "chart", "30 days", "One bar per day: tasks completed. Today is the amber bar."),
+                        (8, "insightsLink", "Insights", "Charts and trends on their own tab."),
                     ],
                     legendTop: 40
                 ), store: store, ui: ui, name: "overview")
+
+            save(
+                DocPage(
+                    panel: MenuBarView(tab: .insights),
+                    right: [
+                        (1, "hero", "This week", "Tasks done, the change from last week, your streak and the last 14 days."),
+                        (2, "rates", "Key numbers", "Completion rate, daily average, best day and open priority tasks."),
+                        (3, "calendar", "Activity", "Twenty weeks, one square per day. Darker means more done; today has an outline."),
+                        (4, "rhythm", "Rhythm", "Your best weekday and peak hour, from the last 8 weeks and 30 days."),
+                        (5, "breakdown", "By project", "Open tasks per project, in its colour, and how much of each is done. Click to open."),
+                        (6, "waiting", "Waiting longest", "The oldest open tasks; orange after a week. Click to open the project."),
+                    ],
+                    legendTop: 60
+                ), store: store, ui: ui, name: "insights")
 
             ui.showCompleted = true
             save(
                 DocPage(
                     panel: MenuBarView(tab: .project(duplex)),
                     left: [
-                        (3, "priority", "Priority", "The bar and bold title. Priority tasks stay at the top."),
                         (4, "complete", "Complete", "Click the circle. The task moves to Completed."),
                         (6, "subtasks", "Subtasks", "One level under a task, with their own circles and a 1/2 count."),
                     ],
                     right: [
                         (1, "projectMenu", "Project menu ⋯", "Rename, Archive, or Delete Project (asks first, then removes its tasks)."),
-                        (2, "addTask", "Add task", "Type and press Return or ADD; the cursor stays for the next one."),
-                        (5, "hover", "Hover a task", "! priority · + add a subtask · trash delete (with its subtasks)."),
+                        (2, "addTask", "Add task", "Type and press Return or Add; the cursor stays for the next one."),
+                        (3, "priority", "Priority", "The orange flag. Priority tasks stay at the top."),
+                        (5, "hover", "Hover a task", "Flag priority · + add a subtask · trash delete (with its subtasks)."),
                         (7, "completed", "Completed", "Click to show or hide every completed task, newest first."),
                     ],
-                    legendTop: 150,
+                    legendTop: 110,
                     showActionsFor: bench
                 ), store: store, ui: ui, name: "project")
             exit(0)
@@ -158,7 +130,7 @@ extension View {
         /// How far down the notes start, to keep arrows short for this page's layout.
         var legendTop: CGFloat = 40
         var showActionsFor: String? = nil
-        static var accent: Color { Ink.alert }
+        static var accent: Color { Color(red: 0.84, green: 0.1, blue: 0.13) }
 
         var body: some View {
             HStack(alignment: .top, spacing: 80) {
@@ -172,7 +144,7 @@ extension View {
                 legend(right, arrowFrom: .leading)
             }
             .padding(36)
-            .background(Color(white: 0.13))
+            .background(Color(white: 0.09))
             .overlayPreferenceValue(DocAnchors.self) { anchors in
                 GeometryReader { proxy in
                     ForEach(left + right, id: \.id) { note in
@@ -189,7 +161,7 @@ extension View {
                 ForEach(notes, id: \.id) { note in
                     HStack(alignment: .top, spacing: 12) {
                         Text("\(note.number)")
-                            .font(Typeface.mono(12, weight: 700)).foregroundStyle(.white)
+                            .font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
                             .frame(width: 24, height: 24)
                             .background(Circle().fill(Self.accent))
                             // Right-hand notes: the arrow leaves from the badge, towards the panel.
@@ -197,8 +169,8 @@ extension View {
                                 if side == .leading { value[.legend(note.id)] = DocAnchor(bounds: anchor, point: .leading) }
                             }
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(note.title).font(Typeface.sans(14, weight: 600)).foregroundStyle(Ink.ink)
-                            Text(note.text).font(Typeface.sans(12)).foregroundStyle(Ink.muted)
+                            Text(note.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Ink.ink)
+                            Text(note.text).font(.system(size: 12)).foregroundStyle(Ink.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -251,24 +223,21 @@ extension View {
             let count = store.board.count(in: nil, since: store.dayStart)
             HStack(spacing: 14) {
                 Spacer()
-                Text("Wi-Fi  ·  Battery").font(.system(size: 11)).foregroundStyle(Ink.dim)
+                Image(systemName: "wifi").font(.system(size: 13)).foregroundStyle(.white)
+                Image(systemName: "battery.75percent").font(.system(size: 15)).foregroundStyle(.white)
                 HStack(spacing: 5) {
-                    Grid(horizontalSpacing: 2.5, verticalSpacing: 2.5) {
-                        ForEach(0..<3, id: \.self) { _ in
-                            GridRow { ForEach(0..<3, id: \.self) { _ in Circle().fill(.white).frame(width: 3, height: 3) } }
-                        }
-                    }
-                    Text("\(count.done)/\(count.total)").font(.system(size: 12, weight: .medium).monospacedDigit())
+                    Image(nsImage: MenuBarGlyph.image()).renderingMode(.template).foregroundStyle(.white)
+                    Text("\(count.done)/\(count.total)").font(.system(size: 13).monospacedDigit())
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: 5).fill(Color(white: 0.3)))
+                .background(RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.2)))
                 .docMarker("icon", at: .bottom)
-                Text("Wed 2 Dec  14:30").font(.system(size: 12)).foregroundStyle(.white)
+                Text("Wed 2 Dec  14:30").font(.system(size: 13)).foregroundStyle(.white)
             }
             .padding(.horizontal, 12)
             .frame(width: MenuBarView.width + 120, height: 26)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color(white: 0.06)))
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color(white: 0.16)))
         }
     }
 #endif
