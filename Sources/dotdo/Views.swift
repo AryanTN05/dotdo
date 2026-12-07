@@ -16,8 +16,8 @@ struct RootView: View {
     }
 }
 
-/// A main task: priority bar, tick circle, title (double-click or menu to rename), subtask progress,
-/// and on hover: priority, add subtask, delete. Its subtasks sit indented underneath.
+/// A main task: priority bar, tick circle, title (double-click or menu to rename), subtask progress with a
+/// chevron that folds or unfolds its subtasks, and on hover: priority, add subtask, delete.
 struct TaskRow: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ui: WidgetController
@@ -28,6 +28,7 @@ struct TaskRow: View {
     var body: some View {
         let subtasks = store.board.subtasks(of: task.id)
         let isDocRow = docRow == task.id
+        let expanded = isDocRow || ui.expandedTasks.contains(task.id) || ui.addingSubtaskTo == task.id
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 // Priority: a solid bar at the left edge.
@@ -51,7 +52,19 @@ struct TaskRow: View {
                         .onTapGesture(count: 2) { ui.editingID = task.id }
                 }
                 if !subtasks.isEmpty {
-                    MonoLabel(text: "\(subtasks.filter(\.isDone).count)/\(subtasks.count)", size: 9, color: Ink.dim)
+                    Button {
+                        if ui.expandedTasks.contains(task.id) { ui.expandedTasks.remove(task.id) } else { ui.expandedTasks.insert(task.id) }
+                    } label: {
+                        HStack(spacing: 4) {
+                            MonoLabel(text: "\(subtasks.filter(\.isDone).count)/\(subtasks.count)", size: 9, color: Ink.dim)
+                            Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(Ink.dim)
+                                .rotationEffect(.degrees(expanded ? 90 : 0))
+                        }
+                        .padding(.vertical, 6).padding(.horizontal, 2)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(expanded ? "Hide subtasks" : "Show subtasks")
                 }
                 Spacer(minLength: 6)
                 if (hovering || isDocRow) && ui.editingID != task.id {
@@ -59,7 +72,7 @@ struct TaskRow: View {
                         IconButton(symbol: task.flagged ? "exclamationmark.circle.fill" : "exclamationmark.circle",
                                    help: task.flagged ? "Remove priority" : "Mark as priority") { store.toggleFlag(task.id) }
                         if !task.isDone {
-                            IconButton(symbol: "plus.circle", help: "Add a subtask") { ui.addingSubtaskTo = task.id }
+                            IconButton(symbol: "plus.circle", help: "Add a subtask") { ui.beginSubtask(for: task.id) }
                         }
                         IconButton(symbol: "trash", help: "Delete task and its subtasks") { store.deleteTask(task.id) }
                     }
@@ -73,14 +86,16 @@ struct TaskRow: View {
             .onHover { hovering = $0 }
             .contextMenu {
                 Button(task.flagged ? "Remove Priority" : "Mark as Priority") { store.toggleFlag(task.id) }
-                if !task.isDone { Button("Add Subtask") { ui.addingSubtaskTo = task.id } }
+                if !task.isDone { Button("Add Subtask") { ui.beginSubtask(for: task.id) } }
                 Button("Rename") { ui.editingID = task.id }
                 Divider()
                 Button("Delete") { store.deleteTask(task.id) }
             }
 
-            VStack(spacing: 0) { ForEach(subtasks) { SubtaskRow(task: $0) } }
-                .docMarker("subtasks", at: UnitPoint(x: 0.1, y: 0.5), if: isDocRow && !subtasks.isEmpty)
+            if expanded {
+                VStack(spacing: 0) { ForEach(subtasks) { SubtaskRow(task: $0) } }
+                    .docMarker("subtasks", at: UnitPoint(x: 0.1, y: 0.5), if: isDocRow && !subtasks.isEmpty)
+            }
             if ui.addingSubtaskTo == task.id {
                 SubtaskField(parentID: task.id)
             }
@@ -129,7 +144,8 @@ struct SubtaskRow: View {
     }
 }
 
-/// The inline field a main task's "+" opens. Return adds and stays open for the next; Esc closes it.
+/// The inline field a main task's "+" opens. Return adds and stays open for the next; Esc closes it, and
+/// so does a click elsewhere while it is empty.
 struct SubtaskField: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ui: WidgetController
@@ -149,6 +165,13 @@ struct SubtaskField: View {
                     .onSubmit {
                         if store.addSubtask(text, to: parentID) != nil { text = "" }
                         focused = true
+                    }
+                    .onChange(of: text) { _, new in ui.subtaskDraft = new.trimmingCharacters(in: .whitespaces) }
+                    // Left empty and clicked away from (or tabbed out of): close instead of lingering.
+                    .onChange(of: focused) { _, now in
+                        if !now, text.trimmingCharacters(in: .whitespaces).isEmpty, ui.addingSubtaskTo == parentID {
+                            ui.addingSubtaskTo = nil
+                        }
                     }
             }
         }

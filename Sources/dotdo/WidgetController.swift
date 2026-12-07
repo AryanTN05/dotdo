@@ -57,12 +57,17 @@ final class WidgetController: ObservableObject {
     @Published var showCompleted = false
     /// The main task whose subtask field is open, if any.
     @Published var addingSubtaskTo: String?
+    /// Main tasks whose subtasks are showing. Subtasks start folded under their task.
+    @Published var expandedTasks: Set<String> = []
+    /// What is typed in the open subtask field, so a click elsewhere can tell an empty one from a started one.
+    var subtaskDraft = ""
     /// Set when the page is taller than the screen: the page body's scrollable height.
     @Published private(set) var bodyHeight: CGFloat?
 
     let store: Store
     let panel = WidgetPanel()
     private var outsideClicks: Any?
+    private var insideClicks: Any?
     /// The menu bar icon's frame on screen, which the panel drops down from.
     private var icon: CGRect = .zero
     /// The app that had the keyboard before dotdo took it; it gets it back on close.
@@ -100,6 +105,29 @@ final class WidgetController: ObservableObject {
             [weak self] _ in
             MainActor.assumeIsolated { self?.outsideClick(at: NSEvent.mouseLocation) }
         }
+        insideClicks = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.insideClick(event) }
+            return event
+        }
+    }
+
+    /// Opens a main task's subtask field and unfolds its subtasks, so the new one is seen where it lands.
+    func beginSubtask(for taskID: String) {
+        expandedTasks.insert(taskID)
+        subtaskDraft = ""
+        addingSubtaskTo = taskID
+    }
+
+    /// A click inside the panel closes an empty subtask field, unless the click is in the field itself.
+    /// (A SwiftUI field keeps the keyboard when a plain area is clicked, so focus alone can't tell.)
+    private func insideClick(_ event: NSEvent) {
+        guard addingSubtaskTo != nil, subtaskDraft.isEmpty, event.window === panel else { return }
+        if let field = panel.firstResponder as? NSTextView,
+            field.convert(field.bounds, to: nil).insetBy(dx: -6, dy: -6).contains(event.locationInWindow)
+        {
+            return
+        }
+        addingSubtaskTo = nil
     }
 
     /// Brings an open drop-down to the front with the keyboard.
@@ -120,6 +148,7 @@ final class WidgetController: ObservableObject {
     func select(_ tab: MenuTab) {
         guard screen != .hidden else { return }
         editingID = nil
+        addingSubtaskTo = nil
         screen = .menu(tab)
         layout()
         takeKeyboard()  // so a project's add field can take typing straight away
@@ -131,6 +160,9 @@ final class WidgetController: ObservableObject {
         editingID = nil
         if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
         outsideClicks = nil
+        if let insideClicks { NSEvent.removeMonitor(insideClicks) }
+        insideClicks = nil
+        addingSubtaskTo = nil
         layout()
         releaseKeyboard()
         // Closed is the usual state: hand the allocator's free pages back to macOS so they stop

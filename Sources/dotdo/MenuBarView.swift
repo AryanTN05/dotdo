@@ -116,26 +116,63 @@ struct Shortcuts: View {
 struct MenuTabs: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ui: WidgetController
+    @Environment(\.docMode) private var docMode
     let tab: MenuTab
 
     var body: some View {
-        let projects = store.board.activeProjects
-        var shown = Array(projects.prefix(2))
+        var shown = store.board.activeProjects
         if case .project(let id) = tab, !shown.contains(where: { $0.id == id }), let current = store.board.projects[id] {
-            shown.append(current)  // a project opened from the list gets its own tab
+            shown.append(current)  // a project opened from elsewhere still gets its tab
         }
         return HStack(spacing: 4) {
-            TabButton(title: "Overview", selected: tab == .overview) { ui.select(.overview) }
-                .fixedSize()  // always readable; project tabs shrink instead
-                .layoutPriority(1)
-            TabButton(title: "Insights", selected: tab == .insights) { ui.select(.insights) }
-                .fixedSize()
-                .layoutPriority(1)
-            ForEach(shown) { project in
-                TabButton(title: project.name, selected: tab == .project(project.id)) { ui.select(.project(project.id)) }
+            // Every project is a tab; the row scrolls sideways when they don't fit, and keeps the open one in view.
+            ScrollViewReader { proxy in
+                ScrollViewOrRow(docMode: docMode) {
+                    HStack(spacing: 4) {
+                        TabButton(title: "Overview", selected: tab == .overview) { ui.select(.overview) }
+                            .id(Self.overviewID)
+                        ForEach(shown) { project in
+                            TabButton(title: project.name, selected: tab == .project(project.id)) { ui.select(.project(project.id)) }
+                                .id(project.id)
+                        }
+                    }
+                }
+                // A soft edge on the right says there is more to scroll to.
+                .mask(
+                    LinearGradient(
+                        stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.92), .init(color: .clear, location: 1)],
+                        startPoint: .leading, endPoint: .trailing)
+                )
+                .onChange(of: tab) { _, new in reveal(new, with: proxy, animated: true) }
+                .onAppear { reveal(tab, with: proxy, animated: false) }
             }
-            Spacer(minLength: 4)
             SettingsButton()
+        }
+    }
+
+    private static let overviewID = "overview-tab"
+
+    private func reveal(_ tab: MenuTab, with proxy: ScrollViewProxy, animated: Bool) {
+        let id: String
+        switch tab {
+        case .overview: id = Self.overviewID
+        case .project(let project): id = project
+        case .insights: return  // Insights lives in the settings menu, not in the row
+        }
+        if animated { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .center) } } else { proxy.scrollTo(id, anchor: .center) }
+    }
+}
+
+/// A sideways scroller; in the docs renderer, which can't draw a ScrollView, just the row clipped to the width.
+private struct ScrollViewOrRow<Content: View>: View {
+    let docMode: Bool
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if docMode {
+            content.fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity, alignment: .leading).clipped()
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) { content }
         }
     }
 }
@@ -153,7 +190,7 @@ struct TabButton: View {
                 .lineLimit(1).truncationMode(.tail)
                 .foregroundStyle(selected ? Ink.bg : (hovering ? Ink.ink : Ink.muted))
                 .padding(.horizontal, 10).padding(.vertical, 6)
-                .frame(maxWidth: 84)
+                .frame(maxWidth: 140)
                 .background(Capsule().fill(selected ? Ink.ink : (hovering ? Ink.hover : .clear)))
         }
         .buttonStyle(.plain)
@@ -161,7 +198,7 @@ struct TabButton: View {
     }
 }
 
-/// One round button for everything that isn't a task: log, reload, about, quit.
+/// One round button for everything that isn't a task: Insights, log, reload, about, quit.
 struct SettingsButton: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ui: WidgetController
@@ -177,6 +214,8 @@ struct SettingsButton: View {
 
     private var menu: some View {
         Menu {
+            Button("Insights") { ui.select(.insights) }
+            Divider()
             Button("Reveal Log in Finder") { ui.revealLog() }
             Button("Reload Log    ⌘R") { store.reload() }
             Divider()

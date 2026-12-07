@@ -46,8 +46,8 @@ import SwiftUI
                     panel: MenuBarView(tab: .overview),
                     right: [
                         (1, "icon", "Menu bar icon", "Click to open the drop-down; click again or press Esc to close. Shows today's done/total."),
-                        (2, "tabs", "Tabs", "Overview, Insights, then one tab per project."),
-                        (3, "settings", "Settings ≡", "Reveal Log in Finder, Reload Log, About, Quit."),
+                        (2, "tabs", "Tabs", "Overview, then one tab per project. Swipe the row sideways when there are many."),
+                        (3, "settings", "Settings ≡", "Insights, Reveal Log in Finder, Reload Log, About, Quit."),
                         (4, "newProject", "New project", "Type a name, press Return or ADD. Its tab opens."),
                         (5, "projectBar", "A project", "Today's progress. Click to open it; right-click to archive or delete."),
                         (6, "stats", "Stats", "Done today, open tasks, streak, last 7 and 30 days."),
@@ -77,7 +77,7 @@ import SwiftUI
                     left: [
                         (3, "priority", "Priority", "The bar and bold title. Priority tasks stay at the top."),
                         (4, "complete", "Complete", "Click the circle. The task moves to Completed."),
-                        (6, "subtasks", "Subtasks", "One level under a task, with their own circles and a 1/2 count."),
+                        (6, "subtasks", "Subtasks", "One level under a task, with their own circles. Click the 1/2 count to fold or unfold them."),
                     ],
                     right: [
                         (1, "projectMenu", "Project menu ⋯", "Rename, Archive, or Delete Project (asks first, then removes its tasks)."),
