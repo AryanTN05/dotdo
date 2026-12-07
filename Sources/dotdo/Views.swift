@@ -65,7 +65,7 @@ struct TaskRow: View {
                     }
                     .docMarker("hover", if: isDocRow)
                 } else if let done = task.completedAt {
-                    Text(OverviewPage.when(done, now: Date())).font(Typeface.mono(10)).foregroundStyle(Ink.dim)
+                    Text(Format.when(done, now: Date())).font(Typeface.mono(10)).foregroundStyle(Ink.dim)
                 }
             }
             .frame(height: Metrics.taskRow)

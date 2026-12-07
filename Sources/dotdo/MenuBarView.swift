@@ -5,6 +5,7 @@ import SwiftUI
 /// Which page of the menu bar drop-down is showing.
 enum MenuTab: Equatable {
     case overview
+    case insights
     case project(String)
 }
 
@@ -38,7 +39,7 @@ struct MenuBarView: View {
         .padding(.bottom, 14)
         .frame(width: Self.width)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(white: 0.04))
+            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Ink.bg)
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Ink.hairline, lineWidth: 1))
         )
@@ -79,12 +80,14 @@ final class Measurer {
 
 /// The overview or a project, with the drop-down's side and top padding.
 struct Page: View {
+    @EnvironmentObject var ui: WidgetController
     let tab: MenuTab
 
     var body: some View {
         Group {
             switch tab {
             case .overview: OverviewPage()
+            case .insights: InsightsPage(openProject: { ui.select(.project($0)) })
             case .project(let id): ProjectPage(projectID: id)
             }
         }
@@ -117,13 +120,16 @@ struct MenuTabs: View {
 
     var body: some View {
         let projects = store.board.activeProjects
-        var shown = Array(projects.prefix(3))
+        var shown = Array(projects.prefix(2))
         if case .project(let id) = tab, !shown.contains(where: { $0.id == id }), let current = store.board.projects[id] {
             shown.append(current)  // a project opened from the list gets its own tab
         }
         return HStack(spacing: 4) {
             TabButton(title: "Overview", selected: tab == .overview) { ui.select(.overview) }
                 .fixedSize()  // always readable; project tabs shrink instead
+                .layoutPriority(1)
+            TabButton(title: "Insights", selected: tab == .insights) { ui.select(.insights) }
+                .fixedSize()
                 .layoutPriority(1)
             ForEach(shown) { project in
                 TabButton(title: project.name, selected: tab == .project(project.id)) { ui.select(.project(project.id)) }
@@ -212,7 +218,7 @@ struct OverviewPage: View {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
                     MonoLabel(text: "Today", size: 9, color: Ink.dim)
-                    Text(OverviewPage.dayTitle(store.dayStart)).font(Typeface.doto(22))
+                    Text(Format.dayLabel(store.dayStart)).font(Typeface.doto(22))
                 }
                 Spacer()
                 Text("\(today.done)/\(today.total)").font(Typeface.doto(30))
@@ -254,39 +260,9 @@ struct OverviewPage: View {
                     Spacer()
                     MonoLabel(text: "max \(days.max() ?? 0)", size: 9, color: Ink.dim)
                 }
-                DotChart(counts: days).docMarker("chart")
+                DotColumns(counts: days, rows: 8, dot: 4, gap: 2, highlight: days.count - 1).docMarker("chart")
             }
         }
-    }
-
-    /// "WED 2 DEC"
-    static func dayTitle(_ date: Date) -> String { format("EEE d MMM", date).uppercased() }
-
-    /// "26 Nov"
-    static func shortDate(_ date: Date) -> String { format("d MMM", date) }
-
-    private static func format(_ pattern: String, _ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = pattern
-        return f.string(from: date)
-    }
-
-    /// "Today 14:32", "Mon 09:10" within a week, else "26 Nov".
-    static func when(_ date: Date, now: Date) -> String {
-        let calendar = Calendar.autoupdatingCurrent
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        if calendar.isDate(date, inSameDayAs: now) {
-            f.dateFormat = "HH:mm"
-            return "Today \(f.string(from: date))"
-        }
-        if let days = calendar.dateComponents([.day], from: date, to: now).day, days < 7 {
-            f.dateFormat = "EEE HH:mm"
-        } else {
-            f.dateFormat = "d MMM"
-        }
-        return f.string(from: date)
     }
 }
 
@@ -322,59 +298,7 @@ struct ProjectBar: View {
     }
 }
 
-/// A full-width bar made of dots, filled in proportion to done/total.
-struct DotBar: View {
-    let done: Int
-    let total: Int
-    static let dots = 44
-
-    var body: some View {
-        let filled = total == 0 ? 0 : Int((Double(done) / Double(total) * Double(Self.dots)).rounded())
-        HStack(spacing: 3.5) {
-            ForEach(0..<Self.dots, id: \.self) { i in
-                Circle().fill(i < filled ? Ink.ink : Ink.faint).frame(width: 4, height: 4)
-            }
-        }
-    }
-}
-
-/// One column of up to 8 dots per day, filled from the bottom in proportion to the busiest day.
-struct DotChart: View {
-    let counts: [Int]
-    static let rows = 8
-
-    var body: some View {
-        let peak = max(counts.max() ?? 0, 1)
-        HStack(alignment: .bottom, spacing: 7) {
-            ForEach(Array(counts.enumerated()), id: \.offset) { index, count in
-                let lit = count == 0 ? 0 : max(1, Int((Double(count) / Double(peak) * Double(Self.rows)).rounded()))
-                VStack(spacing: 2) {
-                    ForEach(0..<Self.rows, id: \.self) { row in
-                        Circle()
-                            .fill(Self.rows - row <= lit ? (index == counts.count - 1 ? Ink.ink : Ink.muted) : Ink.faint)
-                            .frame(width: 4, height: 4)
-                    }
-                }
-            }
-        }
-    }
-}
-
-struct Stat: View {
-    let label: String
-    let value: Int
-    var unit = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            MonoLabel(text: label, size: 8, color: Ink.dim)
-            Text("\(value)\(unit)").font(Typeface.doto(20))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Red line when anything failed; click lists the problems.
+/// Inverted ERROR label when anything failed; click lists the problems.
 struct ProblemSummary: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ui: WidgetController
@@ -383,9 +307,11 @@ struct ProblemSummary: View {
         if let first = store.problems.first {
             Button(action: ui.showProblems) {
                 HStack(alignment: .top, spacing: 8) {
-                    Circle().fill(Ink.alert).frame(width: 6, height: 6).padding(.top, 4)
+                    Text("ERROR").font(Typeface.mono(9, weight: 700)).tracking(1).foregroundStyle(Ink.bg)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(RoundedRectangle(cornerRadius: 4).fill(Ink.ink)).padding(.top, 1)
                     Text("\(first)\(store.problems.count > 1 ? " (+\(store.problems.count - 1) more)" : ""). Click for details.")
-                        .font(Typeface.mono(10)).foregroundStyle(Ink.alert).lineLimit(3)
+                        .font(Typeface.mono(10)).foregroundStyle(Ink.ink).lineLimit(3)
                         .multilineTextAlignment(.leading)
                 }
             }
@@ -412,7 +338,7 @@ struct ProjectPage: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         MonoLabel(
-                            text: "Project · since \(project.map { OverviewPage.shortDate($0.createdAt) } ?? "")",
+                            text: "Project · since \(project.map { Format.shortDate($0.createdAt) } ?? "")",
                             size: 9, color: Ink.dim)
                         if docMode {  // the docs renderer can't draw a live menu
                             Image(systemName: "ellipsis.circle").font(.system(size: 12)).foregroundStyle(Ink.muted)
@@ -491,7 +417,7 @@ struct CompletedToggle: View {
             .frame(height: Metrics.completedToggle)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(hovering ? Color(white: 0.12) : Color(white: 0.08))
+                    .fill(hovering ? Ink.hover : Ink.surface)
                     .overlay(
                         RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Ink.hairline, lineWidth: 1))
             )
@@ -510,8 +436,4 @@ struct TaskList: View {
     var body: some View {
         VStack(spacing: 0) { ForEach(tasks) { TaskRow(task: $0) } }
     }
-}
-
-struct Hairline: View {
-    var body: some View { Rectangle().fill(Ink.hairline).frame(height: 1) }
 }

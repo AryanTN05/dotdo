@@ -17,6 +17,6 @@ You are installing **dotdo**, a menu bar to-do app for macOS, for the user. Do e
 
 **Rules**
 - Don't change the code.
-- Never delete `~/Library/Application Support/dotdo/`: it holds the user's tasks.
+- Never delete `iCloud Drive/dotdo/` (`~/Library/Mobile Documents/com~apple~CloudDocs/dotdo/`) or `~/Library/Application Support/dotdo/`: they hold the user's tasks.
 - **Update:** `git pull && scripts/install.sh`
 - **Remove:** `scripts/uninstall.sh`. It keeps the user's tasks.

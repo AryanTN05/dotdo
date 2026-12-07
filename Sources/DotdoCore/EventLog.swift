@@ -8,10 +8,13 @@ public struct LogIssue: Equatable, Sendable, CustomStringConvertible {
 }
 
 /// Append-only JSONL file. Lines are only ever added, never rewritten, so a bug or a crash
-/// can at worst leave one bad line at the end, which `read()` reports and skips.
+/// can at worst leave one bad line at the end, which `read()` reports and skips. (The one exception
+/// is merging copies after an iCloud conflict, which rewrites the file in one atomic step.)
+/// Every read and write is coordinated, so iCloud Drive never syncs a half-written file and a file
+/// that is only in iCloud is downloaded before it is read.
 public final class EventLog {
     public let url: URL
-    private let codec: EventCodec
+    let codec: EventCodec
 
     public init(url: URL, codec: EventCodec = EventCodec()) {
         self.url = url
@@ -28,7 +31,7 @@ public final class EventLog {
     public func read() throws -> Contents {
         let data: Data
         do {
-            data = try Data(contentsOf: url)
+            data = try coordinate(writing: false) { try Data(contentsOf: $0) }
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             return Contents(events: [], issues: [])
         }
@@ -44,6 +47,10 @@ public final class EventLog {
     }
 
     public func append(_ event: Event) throws {
+        try coordinate(writing: true, options: .forMerging) { _ in try appendUncoordinated(event) }
+    }
+
+    private func appendUncoordinated(_ event: Event) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         if !fm.fileExists(atPath: url.path), !fm.createFile(atPath: url.path, contents: nil) {
@@ -71,6 +78,29 @@ public final class EventLog {
             }
             throw error
         }
+    }
+
+    /// Runs `body` on the log's file (or `other`) while holding a file coordinator's read or write
+    /// access, and rethrows what it or the coordinator threw.
+    func coordinate<T>(
+        at other: URL? = nil, writing: Bool, options: NSFileCoordinator.WritingOptions = [],
+        _ body: (URL) throws -> T
+    ) throws -> T {
+        var coordinatorError: NSError?
+        var result: Result<T, Error>?
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        let target = other ?? url
+        if writing {
+            coordinator.coordinate(writingItemAt: target, options: options, error: &coordinatorError) { url in
+                result = Result { try body(url) }
+            }
+        } else {
+            coordinator.coordinate(readingItemAt: target, options: [], error: &coordinatorError) { url in
+                result = Result { try body(url) }
+            }
+        }
+        if let result { return try result.get() }
+        throw coordinatorError ?? CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: target.path])
     }
 
     /// The write failed and the file could not be cut back, so it may now hold part of the event.

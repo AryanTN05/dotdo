@@ -32,6 +32,21 @@ final class MenuBarIcon: NSObject {
     /// The icon's frame on screen, which the panel drops down from.
     var frameOnScreen: CGRect { item.button?.window?.frame ?? .zero }
 
+    /// Opens the drop-down without a click on the icon: for when dotdo is opened again from Spotlight,
+    /// Finder or Launchpad. macOS hides menu bar icons that don't fit (behind the notch, or with many
+    /// icons), and then this is the only way in. Without a usable icon frame it drops from the top
+    /// right of the main screen, where menu bar icons sit.
+    func open() {
+        guard ui.screen == .hidden else { return ui.takeKeyboardIfOpen() }
+        var anchor = frameOnScreen
+        let onScreen = NSScreen.screens.contains { $0.frame.intersects(anchor) }
+        if anchor.isEmpty || !onScreen, let screen = NSScreen.main {
+            let visible = screen.visibleFrame
+            anchor = CGRect(x: visible.maxX - MenuBarView.width / 2 - 8, y: visible.maxY, width: 1, height: 1)
+        }
+        ui.toggle(below: anchor)
+    }
+
     @objc private func clicked() {
         if NSApp.currentEvent?.type == .rightMouseUp {
             item.menu = ui.appMenu()  // shown for this click only, so a left click still toggles
@@ -48,7 +63,7 @@ final class MenuBarIcon: NSObject {
         let warning = store.problems.isEmpty ? "" : " !"
         item.button?.attributedTitle = NSAttributedString(
             string: " \(count.done)/\(count.total)\(warning)",
-            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)])
+            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)])
     }
 
     /// A 3×3 grid of dots, drawn as a template image so macOS tints it for light and dark menu bars.

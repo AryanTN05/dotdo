@@ -1,18 +1,17 @@
-import AppKit
 import CoreText
-import DotdoCore
 import SwiftUI
 
-/// Monochrome. Red appears only when something went wrong.
+/// Black and white only, on a dark grey ground (not pitch black). There is no accent colour: a problem
+/// is shown as an inverted label, and priority as a solid bar.
 enum Ink {
-    static let bg = Color.black
+    static let bg = Color(white: 0.11)  // the panel
+    static let surface = Color(white: 0.15)  // cards and bars inside the panel
     static let ink = Color(white: 0.96)
-    static let muted = Color(white: 0.58)
-    static let dim = Color(white: 0.38)
-    static let faint = Color(white: 0.2)
-    static let hairline = Color(white: 0.16)
-    static let hover = Color(white: 0.08)
-    static let alert = Color(red: 0.84, green: 0.1, blue: 0.13)
+    static let muted = Color(white: 0.62)
+    static let dim = Color(white: 0.44)
+    static let faint = Color(white: 0.26)  // unlit dots, disabled fills
+    static let hairline = Color(white: 0.22)
+    static let hover = Color(white: 0.18)
 }
 
 /// Doto for dot-matrix numerals and headers (capitals only, 22pt and up so the dots stay round),
@@ -46,35 +45,11 @@ enum Typeface {
     }
 }
 
-enum Fonts {
-    static let families = ["Doto", "Geist", "Geist Mono"]
-
-    /// Registers the bundled fonts for this process. Missing fonts are logged; the UI then falls back to system fonts.
-    static func register() {
-        guard let dir = Bundle.main.resourceURL?.appendingPathComponent("Fonts"),
-            let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
-        else {
-            NSLog("dotdo: no Fonts folder in the app bundle; using system fonts")
-            return
-        }
-        for file in files where file.pathExtension == "ttf" {
-            var error: Unmanaged<CFError>?
-            if !CTFontManagerRegisterFontsForURL(file as CFURL, .process, &error) {
-                let reason = error?.takeRetainedValue().localizedDescription ?? "unknown error"
-                NSLog("dotdo: font %@ not registered: %@", file.lastPathComponent, reason)
-            }
-        }
-        let available = Set(CTFontManagerCopyAvailableFontFamilyNames() as? [String] ?? [])
-        for family in families where !available.contains(family) {
-            NSLog("dotdo: font family %@ missing after registration; using a system font", family)
-        }
-    }
-}
-
 /// Fixed row sizes shared by the drop-down's views.
 enum Metrics {
     static let taskRow: CGFloat = 32
     static let subtaskRow: CGFloat = 28
     static let completedToggle: CGFloat = 34
     static let add: CGFloat = 40
+    static let corner: CGFloat = 16
 }

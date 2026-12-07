@@ -1,55 +1,6 @@
 import DotdoCore
 import SwiftUI
 
-// Hooks for the README screenshots (scripts/make-docs.sh). In normal use they do nothing: docMode is
-// false and a marker only records where its view is.
-
-private struct DocModeKey: EnvironmentKey { static let defaultValue = false }
-private struct DocActionsKey: EnvironmentKey { static let defaultValue: String? = nil }
-
-extension EnvironmentValues {
-    /// Rendering for the docs: text fields and pop-up menus draw as static look-alikes, because the
-    /// off-screen renderer can't draw AppKit-backed controls.
-    var docMode: Bool {
-        get { self[DocModeKey.self] }
-        set { self[DocModeKey.self] = newValue }
-    }
-
-    /// The task whose hover icons are drawn in the docs (there is no mouse to hover).
-    var docShowActionsFor: String? {
-        get { self[DocActionsKey.self] }
-        set { self[DocActionsKey.self] = newValue }
-    }
-}
-
-/// Where a numbered callout's arrow ends, or where its legend entry sits.
-struct DocAnchor {
-    let bounds: Anchor<CGRect>
-    let point: UnitPoint
-}
-
-enum DocAnchorID: Hashable {
-    case target(String)
-    case legend(String)
-}
-
-struct DocAnchors: PreferenceKey {
-    static let defaultValue: [DocAnchorID: DocAnchor] = [:]
-    static func reduce(value: inout [DocAnchorID: DocAnchor], nextValue: () -> [DocAnchorID: DocAnchor]) {
-        value.merge(nextValue()) { $1 }
-    }
-}
-
-extension View {
-    /// Marks this view as the target of the README callout named `id`. Adds to markers inside it
-    /// rather than replacing them (a marked tab bar still holds the marked settings button).
-    func docMarker(_ id: String, at point: UnitPoint = .trailing, if active: Bool = true) -> some View {
-        transformAnchorPreference(key: DocAnchors.self, value: .bounds) { value, anchor in
-            if active { value[.target(id)] = DocAnchor(bounds: anchor, point: point) }
-        }
-    }
-}
-
 #if DEBUG
     /// Renders the README screenshots from sample data, then quits. Run by scripts/make-docs.sh.
     @MainActor
@@ -71,9 +22,12 @@ extension View {
                 let home = store.addProject("Home")
             else { return fail("seed projects") }
             for daysAgo in [21, 18, 18, 15, 12, 12, 12, 9, 8, 6, 6, 4, 3, 3, 3, 1, 1] {
-                clock = now.addingTimeInterval(-Double(daysAgo) * 86_400)
+                clock = now.addingTimeInterval(-Double(daysAgo) * 86_400 - Double((daysAgo * 7) % 9) * 3_600)
                 if let t = store.addTask("Earlier work", to: falcon) { store.toggleTask(t) }
             }
+            clock = now.addingTimeInterval(-12 * 86_400)
+            if let old = store.addTask("Draft the Q4 plan", to: duplex) { store.toggleFlag(old) }
+            store.addTask("Renew passport", to: home)
             clock = now.addingTimeInterval(-3_600)
             store.addTask("Review cold-start PR", to: falcon)
             store.addTask("Bench B200 kernels", to: falcon)
@@ -92,7 +46,7 @@ extension View {
                     panel: MenuBarView(tab: .overview),
                     right: [
                         (1, "icon", "Menu bar icon", "Click to open the drop-down; click again or press Esc to close. Shows today's done/total."),
-                        (2, "tabs", "Tabs", "Overview, then one tab per project."),
+                        (2, "tabs", "Tabs", "Overview, Insights, then one tab per project."),
                         (3, "settings", "Settings ≡", "Reveal Log in Finder, Reload Log, About, Quit."),
                         (4, "newProject", "New project", "Type a name, press Return or ADD. Its tab opens."),
                         (5, "projectBar", "A project", "Today's progress. Click to open it; right-click to archive or delete."),
@@ -101,6 +55,20 @@ extension View {
                     ],
                     legendTop: 40
                 ), store: store, ui: ui, name: "overview")
+
+            save(
+                DocPage(
+                    panel: MenuBarView(tab: .insights),
+                    right: [
+                        (1, "hero", "This week", "Tasks done in the last 7 days, the change from the week before, your streak, and the last 14 days as dots."),
+                        (2, "rates", "Key numbers", "Completion rate and per-day average over 30 days, your best day, and open priority tasks."),
+                        (3, "calendar", "Activity", "Twenty weeks, one dot per day. Brighter means busier; today has a ring."),
+                        (4, "rhythm", "Rhythm", "Which weekday and which hour you finish the most. The best one is brightest."),
+                        (5, "breakdown", "By project", "Open tasks and how much is done, all time. Click a project to open it."),
+                        (6, "waiting", "Waiting longest", "Open tasks that have sat the longest. Bold from a week on; a bar marks priority."),
+                    ],
+                    legendTop: 40
+                ), store: store, ui: ui, name: "insights")
 
             ui.showCompleted = true
             save(
@@ -158,7 +126,7 @@ extension View {
         /// How far down the notes start, to keep arrows short for this page's layout.
         var legendTop: CGFloat = 40
         var showActionsFor: String? = nil
-        static var accent: Color { Ink.alert }
+        static var accent: Color { Ink.ink }
 
         var body: some View {
             HStack(alignment: .top, spacing: 80) {
@@ -172,7 +140,7 @@ extension View {
                 legend(right, arrowFrom: .leading)
             }
             .padding(36)
-            .background(Color(white: 0.13))
+            .background(Color(white: 0.05))
             .overlayPreferenceValue(DocAnchors.self) { anchors in
                 GeometryReader { proxy in
                     ForEach(left + right, id: \.id) { note in
@@ -189,7 +157,7 @@ extension View {
                 ForEach(notes, id: \.id) { note in
                     HStack(alignment: .top, spacing: 12) {
                         Text("\(note.number)")
-                            .font(Typeface.mono(12, weight: 700)).foregroundStyle(.white)
+                            .font(Typeface.mono(12, weight: 700)).foregroundStyle(Ink.bg)
                             .frame(width: 24, height: 24)
                             .background(Circle().fill(Self.accent))
                             // Right-hand notes: the arrow leaves from the badge, towards the panel.

@@ -91,6 +91,7 @@ final class WidgetController: ObservableObject {
     /// The menu bar icon: opens the drop-down under `icon`, or closes it if it is open.
     func toggle(below icon: CGRect) {
         guard screen == .hidden else { return close() }
+        store.syncIfChanged()  // show the iPhone's latest changes the moment it opens
         self.icon = icon
         screen = .menu(.overview)
         layout()
@@ -99,6 +100,12 @@ final class WidgetController: ObservableObject {
             [weak self] _ in
             MainActor.assumeIsolated { self?.outsideClick(at: NSEvent.mouseLocation) }
         }
+    }
+
+    /// Brings an open drop-down to the front with the keyboard.
+    func takeKeyboardIfOpen() {
+        guard screen != .hidden else { return }
+        takeKeyboard()
     }
 
     /// A click that went to another app. A click on our own menu bar icon can arrive here too (the
@@ -138,7 +145,7 @@ final class WidgetController: ObservableObject {
             return
         }
         switch screen {
-        case .menu(.project): select(.overview)
+        case .menu(.project), .menu(.insights): select(.overview)
         case .menu(.overview): close()
         case .hidden: break
         }
