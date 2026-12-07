@@ -127,6 +127,28 @@
                 check(await until(ui.panel.frame.height > before), "the drop-down grows for the subtask")
                 key(53, "\u{1b}")
                 check(await until(ui.addingSubtaskTo == nil), "Esc closes the subtask field")
+
+                // Subtasks fold under their task: the "+" unfolds them, the chevron folds them.
+                check(!ui.expandedTasks.contains(bench.id), "subtasks start folded")
+                let folded = ui.panel.frame.height
+                ui.beginSubtask(for: bench.id)
+                check(ui.expandedTasks.contains(bench.id), "adding a subtask unfolds the task's subtasks")
+                await settle()
+                // An empty subtask field closes on a click anywhere else; one with text stays.
+                click(at: CGPoint(x: 8, y: 8))
+                check(await until(ui.addingSubtaskTo == nil), "a click elsewhere closes an empty subtask field")
+                ui.beginSubtask(for: bench.id)
+                await settle()
+                type("half a thought")
+                await settle()  // the field's binding catches up with the typed keys
+                click(at: CGPoint(x: 8, y: 8))
+                await settle()
+                check(ui.addingSubtaskTo == bench.id, "a click elsewhere keeps a subtask field that has text")
+                key(53, "\u{1b}")
+                _ = await until(ui.addingSubtaskTo == nil)
+                ui.expandedTasks.remove(bench.id)
+                check(await until(ui.panel.frame.height <= folded), "folding the task hides its subtasks and shrinks the drop-down")
+                ui.expandedTasks.insert(bench.id)
                 capture("3-priority-subtasks")
                 render(MenuBarView(tab: .project(duplex)), "3-project-render")
             }
@@ -203,6 +225,19 @@
             } catch {
                 check(false, "log is readable: \(error.localizedDescription)")
             }
+
+            // Many projects: every one is a tab, the row scrolls sideways, and the open one is brought into view.
+            if ui.screen == .hidden { icon.item.button?.performClick(nil) }
+            _ = await until(ui.screen != .hidden)
+            for name in ["Marketing site", "Home renovation", "Reading list", "Travel plans"] { _ = store.addProject(name) }
+            if let last = store.board.activeProjects.last {
+                ui.select(.project(last.id))
+                await settle()
+                capture("5-many-tabs")
+                ui.select(.insights)
+                await settle()
+                capture("6-insights-from-menu")
+            }
             finish()
         }
 
@@ -227,6 +262,17 @@
                 else { return check(false, "make key event") }
                 ui.panel.sendEvent(event)
             }
+        }
+
+        /// A left click at `point` (window coordinates) sent through the app, so event monitors see it.
+        private func click(at point: CGPoint) {
+            guard
+                let event = NSEvent.mouseEvent(
+                    with: .leftMouseDown, location: point, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: ui.panel.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+            else { return check(false, "make mouse event") }
+            NSApp.sendEvent(event)
         }
 
         private func type(_ text: String) {

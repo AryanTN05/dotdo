@@ -1,6 +1,6 @@
 # dotdo
 
-A small to-do app for the macOS menu bar: projects, tasks, subtasks and priority, with an Insights tab of charts and trends. Dot-matrix look: black and white on a dark grey panel, Doto, Geist Mono and Geist type. Projects, tasks, subtasks and priority, all kept on your Mac in one log file.
+A small to-do app for the macOS menu bar: projects, tasks, subtasks and priority, with an Insights page of charts and trends (open it from the ≡ menu). Dot-matrix look: black and white on a dark grey panel, Doto, Geist Mono and Geist type. Projects, tasks, subtasks and priority, all kept on your Mac in one log file.
 
 ## Set up on your Mac
 
