@@ -11,4 +11,4 @@ pkill -x dotdo || true  # exit 1 just means none was running
 for _ in $(seq 1 25); do pgrep -x dotdo >/dev/null || break; sleep 0.2; done
 rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
 rm -rf "$APP"
-echo "Removed dotdo. Your data is kept in $HOME/Library/Application Support/dotdo/"
+echo "Removed dotdo. Your data is kept in iCloud Drive/dotdo/ (or $HOME/Library/Application Support/dotdo/ without iCloud Drive)"

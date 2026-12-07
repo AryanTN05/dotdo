@@ -21,6 +21,16 @@ struct SyncTests {
         #expect(LogMerge.merge(phone, mac).events == result.events, "the same whichever copy comes first")
     }
 
+    @Test func mergeKeepsAnEventRepeatedInOneCopy() {
+        let add = Event(ts: at(0), kind: .projectAdd, id: "p", name: "P")
+        let task = Event(ts: at(1), kind: .taskAdd, id: "t", project: "p", title: "T")
+        // done, undone, done again inside one second: three identical lines on the Mac
+        let mac = [add, task, Event(ts: at(2), kind: .taskDone, id: "t"), Event(ts: at(2), kind: .taskUndo, id: "t"), Event(ts: at(2), kind: .taskDone, id: "t")]
+        let result = LogMerge.merge(mac, [add, task])
+        #expect(result.events == mac)
+        #expect(LogMerge.merge([add, task], mac).events == mac, "also when the repeats are in the second copy")
+    }
+
     @Test func mergeDropsEventsThatNoLongerFit() {
         let shared = [Event(ts: at(0), kind: .projectAdd, id: "p", name: "P")]
         let mac = shared + [Event(ts: at(10), kind: .projectDelete, id: "p")]
@@ -39,12 +49,16 @@ struct SyncTests {
         try copy.append(Event(ts: at(5), kind: .taskAdd, id: "t", project: "p", title: "from the other device"))
         let other = EventLog(url: dir.appendingPathComponent("other.jsonl"))
         try other.append(Event(ts: at(1), kind: .projectAdd, id: "x", name: "not a copy"))
+        let backup = EventLog(url: dir.appendingPathComponent("events backup.jsonl"))
+        try backup.append(Event(ts: at(1), kind: .projectAdd, id: "y", name: "the user's own file"))
 
         #expect(log.hasConflicts)
         #expect(try log.resolveConflicts() == 1)
         #expect(try log.read().events.map(\.event.id) == ["p", "t"])
         #expect(!FileManager.default.fileExists(atPath: copy.url.path))
         #expect(FileManager.default.fileExists(atPath: other.url.path), "unrelated files are left alone")
+        #expect(FileManager.default.fileExists(atPath: backup.url.path), "a file the user named is not an iCloud copy")
+        #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("events.before-merge.jsonl").path), "the old log is kept")
         #expect(!log.hasConflicts)
     }
 

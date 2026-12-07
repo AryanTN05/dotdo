@@ -2,7 +2,8 @@ import Foundation
 
 /// Combines two copies of the event log, for when the Mac and the iPhone both changed it before
 /// iCloud could sync. Each copy is already in the order it was written, so they are merged like two
-/// sorted lists (by time, the first copy winning ties), and an event in both copies is kept once.
+/// sorted lists (by time, the first copy winning ties), and an event in both copies is kept once. An
+/// event repeated inside one copy (the same change twice in one second) is kept as many times.
 public enum LogMerge {
     public struct Result: Equatable {
         public var events: [Event]
@@ -12,19 +13,23 @@ public enum LogMerge {
     }
 
     public static func merge(_ first: [Event], _ second: [Event], codec: EventCodec = EventCodec()) -> Result {
-        var seen = Set<String>()
+        // How many times each line occurs in the first copy; the second copy's matching lines are the shared ones.
+        var inFirst: [String: Int] = [:]
+        for event in first { inFirst[codec.encode(event), default: 0] += 1 }
         var merged: [Event] = []
         var i = 0
         var j = 0
-        func take(_ event: Event) {
-            if seen.insert(codec.encode(event)).inserted { merged.append(event) }
-        }
         while i < first.count || j < second.count {
             if j >= second.count || (i < first.count && first[i].ts <= second[j].ts) {
-                take(first[i])
+                merged.append(first[i])
                 i += 1
             } else {
-                take(second[j])
+                let line = codec.encode(second[j])
+                if let left = inFirst[line], left > 0 {
+                    inFirst[line] = left - 1  // shared with the first copy: already kept
+                } else {
+                    merged.append(second[j])
+                }
                 j += 1
             }
         }
@@ -83,10 +88,18 @@ extension EventLog {
         let copies = conflictCopies()
         guard !versions.isEmpty || !copies.isEmpty else { return 0 }
         var events = try read().events.map(\.event)
+        var dropped = 0
         for source in versions.map(\.url) + copies {
             let theirs = try EventLog(url: source, codec: codec).read().events.map(\.event)
-            events = LogMerge.merge(events, theirs, codec: codec).events
+            let result = LogMerge.merge(events, theirs, codec: codec)
+            events = result.events
+            dropped += result.dropped
         }
+        // Keep what the merge replaces, so an event it drops or a line it can't parse is never lost for good.
+        let backup = url.deletingPathExtension().appendingPathExtension("before-merge.jsonl")
+        try? FileManager.default.removeItem(at: backup)
+        try FileManager.default.copyItem(at: url, to: backup)
+        if dropped > 0 { NSLog("dotdo: merge left out %d events that no longer fit; the old log is in %@", dropped, backup.path) }
         try replace(with: events)
         for version in versions { version.isResolved = true }
         if !versions.isEmpty { try NSFileVersion.removeOtherVersionsOfItem(at: url) }
@@ -106,8 +119,10 @@ extension EventLog {
         let ext = url.pathExtension
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         return names.filter { name in
-            // "events 2.jsonl", "events (conflict).jsonl" and the like; never the log itself.
-            name != url.lastPathComponent && name.hasPrefix(base + " ") && name.hasSuffix("." + ext)
+            // iCloud's "events 2.jsonl"; never the log itself or a file the user made, like "events backup.jsonl".
+            guard name != url.lastPathComponent, name.hasPrefix(base + " "), name.hasSuffix("." + ext) else { return false }
+            let middle = name.dropFirst(base.count + 1).dropLast(ext.count + 1)
+            return !middle.isEmpty && middle.allSatisfy(\.isNumber)
         }
         .sorted()
         .map { folder.appendingPathComponent($0) }

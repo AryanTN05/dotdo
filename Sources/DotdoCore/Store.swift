@@ -26,6 +26,7 @@ public final class Store: ObservableObject {
 
     /// Rebuilds the board from the file. Also clears old save errors: if the cause remains, the next save reports it again.
     public func reload() {
+        let stampBefore = log.stamp()  // taken before reading, so a change landing mid-read is seen next time
         var rebuilt = Board()
         var found: [String] = []
         do {
@@ -41,7 +42,7 @@ public final class Store: ObservableObject {
         }
         board = rebuilt
         problems = found
-        seen = log.stamp()
+        seen = stampBefore
         for problem in found { NSLog("dotdo: %@", problem) }
         refreshDay()
     }
@@ -134,11 +135,11 @@ public final class Store: ObservableObject {
 
     @discardableResult
     private func record(_ event: Event) -> Bool {
+        syncIfChanged()  // build on the other device's latest changes, not an old screen
         guard canWrite else {
             report("Not saved: the log could not be read. Fix it, then choose Reload Log.")
             return false
         }
-        syncIfChanged()  // build on the other device's latest changes, not an old screen
         var next = board
         if let why = next.apply(event) {
             report("Not saved (\(event.kind.rawValue)): \(why)")
@@ -162,6 +163,7 @@ public final class Store: ObservableObject {
 
     /// Adds a problem to the red list in the UI and to the system log.
     public func report(_ problem: String) {
+        guard !problems.contains(problem) else { return }  // a failure that repeats every sync shows once
         problems.append(problem)
         NSLog("dotdo: %@", problem)
     }

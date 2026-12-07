@@ -31,13 +31,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .unavailable(let reason):
             startupProblems.append("No single-copy lock in \(home.path) (\(reason)). Don't open dotdo twice.")
         }
+        Fonts.register()  // before the docs run too, so the screenshots use the real fonts
         #if DEBUG
             if let out = env["DOTDO_DOCS"] {  // README screenshots: render and quit (scripts/make-docs.sh)
                 return DocsRenderer.run(home: home, outDir: URL(fileURLWithPath: out))
             }
         #endif
 
-        Fonts.register()
         let folder = Self.logFolder(home: home)
         let log = EventLog(url: folder.appendingPathComponent("events.jsonl"))
         if folder != home {
