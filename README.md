@@ -42,6 +42,10 @@ The dot-grid icon appears in the menu bar. If you have many menu bar icons, macO
 - **Rename:** double-click a project or task name, or use right-click → **Rename**.
 - **Keyboard:** Return adds; Esc closes a field, then goes back, then closes the drop-down. ⌘R reloads the log; ⌘Q quits.
 
+## Version, license
+
+1.0.0 (see [CHANGELOG.md](CHANGELOG.md)). Free and open source under the [MIT license](LICENSE). The app has no network code. The prebuilt app is for Apple silicon.
+
 ## Develop
 
 ```bash

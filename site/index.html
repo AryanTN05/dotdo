@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>dotdo: a to-do list in your Mac's menu bar</title>
+<meta property="og:title" content="dotdo: a to-do list in your Mac's menu bar">
+<meta property="og:description" content="Free, open source, no account. Projects, tasks, subtasks and insights, kept in one text file on your Mac.">
+<meta property="og:type" content="website">
+<meta name="color-scheme" content="dark">
 <meta name="description" content="dotdo is a free, open source to-do list that lives in the macOS menu bar. Add tasks, tick them off, see how your week went. Your data stays in one text file on your Mac.">
 <meta name="theme-color" content="#1c1c1c">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -14,7 +18,8 @@
 <header class="top">
   <a class="brand" href="#top" aria-label="dotdo"><i class="grid3" aria-hidden="true"></i>dotdo</a>
   <nav aria-label="Main">
-    <a href="#file">How it stores data</a>
+    <a href="#features">What it does</a>
+    <a href="#file">Your data</a>
     <a href="#install">Install</a>
     <a href="#faq">FAQ</a>
     <a class="gh" href="https://github.com/AryanTN05/dotdo">GitHub</a>
@@ -30,7 +35,7 @@
         <a class="btn primary" href="https://github.com/AryanTN05/dotdo/releases/latest">Download for Mac</a>
         <a class="btn" href="https://github.com/AryanTN05/dotdo">Source on GitHub</a>
       </div>
-      <p class="fine">Needs macOS 14 or later.</p>
+      <p class="fine">Version 1.0.0 · macOS 14 or later · Apple silicon · MIT license</p>
     </div>
   </section>
 
@@ -38,6 +43,7 @@
     <div class="pin">
       <div class="scene">
         <div class="device" id="device">
+          <div class="lid" id="lid">
           <div class="bezel">
             <div class="screen" id="screen">
               <div class="desk" id="desk">
@@ -51,6 +57,7 @@
               </div>
             </div>
           </div>
+          </div>
           <div class="base" aria-hidden="true"></div>
         </div>
       </div>
@@ -61,11 +68,24 @@
           <li><h2>Your day at a glance</h2><p>Open it to see each project's progress as a row of dots, and the last 30 days as columns.</p></li>
           <li><h2>Add a task, press Return</h2><p>The cursor stays in the field, so the next task is already waiting to be typed.</p></li>
           <li><h2>Tick it off</h2><p>Click the circle. The task moves to Completed and the count in the menu bar goes up.</p></li>
-          <li><h2>See how your week went</h2><p>Insights compares this week with last, shows your streak, and finds the days and hours you get the most done.</p></li>
+          <li><h2>Subtasks, folded away</h2><p>Break a task into steps. Click the count beside it to fold them out of sight, or open them again.</p></li>
+          <li><h2>See how your week went</h2><p>Open the ≡ menu and choose Insights. It compares this week with last, shows your streak, and finds the days and hours you get the most done.</p></li>
           <li><h2>Now you try</h2><p>This is the real interface, running on sample data. Click anything. Shift-click a task to mark it priority.</p></li>
         </ol>
       </div>
     </div>
+  </section>
+
+  <section class="features" id="features">
+    <h2>What it does</h2>
+    <dl>
+      <dt>Projects and tasks</dt><dd>One tab per project, and the row of tabs scrolls sideways when you have many. Type a task, press Return, and the cursor stays for the next one.</dd>
+      <dt>Subtasks</dt><dd>One level under a task. Fold them away with a click on the count.</dd>
+      <dt>Priority</dt><dd>Mark a task and it stays at the top, in bold.</dd>
+      <dt>Insights</dt><dd>This week against last, your streak, twenty weeks of activity, and the weekday and hour you finish the most. Open it from the ≡ menu.</dd>
+      <dt>Keyboard</dt><dd>Return adds. Esc closes a field, then goes back, then closes the drop-down. ⌘R reloads the file.</dd>
+      <dt>Nothing extra</dt><dd>No account, no Dock icon, no network code, no tracking.</dd>
+    </dl>
   </section>
 
   <section class="file" id="file">
@@ -87,6 +107,7 @@
       <h2>Free, and open to read</h2>
       <p>The source is on GitHub. Download the app, or build it yourself in a minute.</p>
       <a class="btn primary" href="https://github.com/AryanTN05/dotdo/releases/latest">Download dotdo.dmg</a>
+      <p class="fine">Version 1.0.0 · macOS 14 or later · Apple silicon (M1 and newer). <a href="https://github.com/AryanTN05/dotdo/blob/dev/CHANGELOG.md">What's new</a></p>
       <p class="fine">The app isn't notarized yet. The first time you open it, right-click it, choose Open, then Open again.</p>
     </div>
     <div class="build">
@@ -101,6 +122,10 @@ scripts/install.sh</code></pre><button class="copy" id="copy" type="button">Copy
   <section class="faq" id="faq">
     <h2>Questions</h2>
     <details><summary>Where is my data?</summary><p>In one file called events.jsonl. With iCloud Drive it is in iCloud Drive/dotdo. Without it, it is in ~/Library/Application Support/dotdo. Errors go to ~/Library/Logs/dotdo.log.</p></details>
+    <details><summary>Is it really free?</summary><p>Yes. dotdo is open source under the MIT license: use it, change it, share it. There is no account, no subscription and no paid tier.</p></details>
+    <details><summary>Does it send my tasks anywhere?</summary><p>No. The app has no network code. The only way your file leaves your Mac is iCloud Drive, if you have it on.</p></details>
+    <details><summary>Does it run on an Intel Mac?</summary><p>The download is built for Apple silicon (M1 and newer). It needs macOS 14 or later.</p></details>
+    <details><summary>Where is Insights?</summary><p>In the ≡ menu at the right of the tab row. Press Esc to go back.</p></details>
     <details><summary>Is there an iPhone app?</summary><p>Not yet. The sync is built so one can share the same file.</p></details>
     <details><summary>The icon is missing from my menu bar.</summary><p>With many icons, macOS can hide one behind the notch. Open dotdo from Spotlight (⌘Space, type dotdo) and the drop-down opens anyway.</p></details>
     <details><summary>Why does macOS warn me when I open it?</summary><p>The app has an ad-hoc signature, not an Apple Developer ID, so Gatekeeper asks you to confirm. Right-click, Open, Open. Or build it from source.</p></details>
@@ -111,7 +136,7 @@ scripts/install.sh</code></pre><button class="copy" id="copy" type="button">Copy
 <footer class="foot">
   <span><i class="grid3" aria-hidden="true"></i>dotdo</span>
   <span><a href="https://github.com/AryanTN05/dotdo">GitHub</a>&emsp;<a href="https://github.com/AryanTN05/dotdo/issues">Report a problem</a></span>
-  <span>Set in Doto, Geist and Geist Mono (SIL Open Font License)</span>
+  <span><a href="https://github.com/AryanTN05/dotdo/blob/dev/LICENSE">MIT license</a>&emsp;Set in Doto, Geist and Geist Mono (SIL Open Font License)</span>
 </footer>
 <script src="app.js"></script>
 </body>
