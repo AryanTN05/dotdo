@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dotdo: a to-do list in your Mac's menu bar</title>
+<meta name="description" content="dotdo is a free, open source to-do list that lives in the macOS menu bar. Add tasks, tick them off, see how your week went. Your data stays in one text file on your Mac.">
+<meta name="theme-color" content="#1c1c1c">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/Doto.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#top" aria-label="dotdo"><i class="grid3" aria-hidden="true"></i>dotdo</a>
+  <nav aria-label="Main">
+    <a href="#file">How it stores data</a>
+    <a href="#install">Install</a>
+    <a href="#faq">FAQ</a>
+    <a class="gh" href="https://github.com/AryanTN05/dotdo">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <h1>Tasks,<br>in dots.</h1>
+    <div class="hero-copy">
+      <p>dotdo is a to-do list that lives in your Mac's menu bar. Add tasks, tick them off, and see how your week went. It's free, and your data stays in one text file on your Mac.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/AryanTN05/dotdo/releases/latest">Download for Mac</a>
+        <a class="btn" href="https://github.com/AryanTN05/dotdo">Source on GitHub</a>
+      </div>
+      <p class="fine">Needs macOS 14 or later.</p>
+    </div>
+  </section>
+
+  <section class="story" id="story" aria-label="How dotdo is used">
+    <div class="pin">
+      <div class="scene">
+        <div class="device" id="device">
+          <div class="bezel">
+            <div class="screen" id="screen">
+              <div class="desk" id="desk">
+                <div class="wall" aria-hidden="true"></div>
+                <div class="mbar" aria-hidden="true">
+                  <span class="mb-left"><b>dotdo</b><span>File</span><span>Edit</span><span>View</span></span>
+                  <span class="mb-right"><span>Wi-Fi</span><button class="mb-icon" id="mbicon" type="button" tabindex="-1"><i class="grid3"></i><b id="mbcount">2/9</b></button><span>Mon 7 Dec&nbsp; 14:30</span></span>
+                </div>
+                <div class="panel" id="app" role="application" aria-label="dotdo, working demo"></div>
+                <svg class="cursor" id="cursor" viewBox="0 0 20 24" aria-hidden="true"><path d="M2 1.5v18l5-4.6 3.2 7.2 3-1.4-3.1-7H17z" fill="#f5f5f5" stroke="#1c1c1c" stroke-width="1.6" stroke-linejoin="round"/></svg>
+              </div>
+            </div>
+          </div>
+          <div class="base" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="steps" id="steps">
+        <div class="rail" id="rail" aria-hidden="true"></div>
+        <ol>
+          <li><h2>Always one click away</h2><p>dotdo sits in the menu bar and shows today's count. There's nothing in the Dock and no window to manage.</p></li>
+          <li><h2>Your day at a glance</h2><p>Open it to see each project's progress as a row of dots, and the last 30 days as columns.</p></li>
+          <li><h2>Add a task, press Return</h2><p>The cursor stays in the field, so the next task is already waiting to be typed.</p></li>
+          <li><h2>Tick it off</h2><p>Click the circle. The task moves to Completed and the count in the menu bar goes up.</p></li>
+          <li><h2>See how your week went</h2><p>Insights compares this week with last, shows your streak, and finds the days and hours you get the most done.</p></li>
+          <li><h2>Now you try</h2><p>This is the real interface, running on sample data. Click anything. Shift-click a task to mark it priority.</p></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="file" id="file">
+    <div class="file-text">
+      <h2>Your tasks are a text file</h2>
+      <p>Each time you add, finish, rename or flag something, dotdo adds one line to a file. It builds your list by reading those lines back. You can open the file, back it up, or search it with any tool.</p>
+      <p>With iCloud Drive on, the file lives there, so another device can pick up your changes within seconds. If two copies disagree, dotdo merges them by time and keeps a backup of the old one.</p>
+      <p>The app contains no network code. Nothing leaves your Mac unless iCloud Drive moves the file.</p>
+    </div>
+    <pre class="log" aria-label="Example lines from the log file"><code><span class="c">events.jsonl</span>
+{"<span class="k">ts</span>":"2026-12-07T09:02:11Z","<span class="k">ev</span>":"project.add","id":"p1","name":"Duplex"}
+{"<span class="k">ts</span>":"2026-12-07T09:02:40Z","<span class="k">ev</span>":"task.add","id":"t1","project":"p1","title":"Bench 8 users"}
+{"<span class="k">ts</span>":"2026-12-07T09:41:03Z","<span class="k">ev</span>":"task.flag","id":"t1"}
+{"<span class="k">ts</span>":"2026-12-07T12:15:57Z","<span class="k">ev</span>":"task.done","id":"t1"}</code></pre>
+  </section>
+
+  <section class="install" id="install">
+    <div class="install-text">
+      <h2>Free, and open to read</h2>
+      <p>The source is on GitHub. Download the app, or build it yourself in a minute.</p>
+      <a class="btn primary" href="https://github.com/AryanTN05/dotdo/releases/latest">Download dotdo.dmg</a>
+      <p class="fine">The app isn't notarized yet. The first time you open it, right-click it, choose Open, then Open again.</p>
+    </div>
+    <div class="build">
+      <p class="build-h">Or build from source (macOS 14, Command Line Tools, no Xcode)</p>
+      <div class="cmd"><pre><code id="cmd">git clone https://github.com/AryanTN05/dotdo.git
+cd dotdo
+scripts/install.sh</code></pre><button class="copy" id="copy" type="button">Copy</button></div>
+      <p class="fine">Builds the app, puts it in ~/Applications and starts it at login.</p>
+    </div>
+  </section>
+
+  <section class="faq" id="faq">
+    <h2>Questions</h2>
+    <details><summary>Where is my data?</summary><p>In one file called events.jsonl. With iCloud Drive it is in iCloud Drive/dotdo. Without it, it is in ~/Library/Application Support/dotdo. Errors go to ~/Library/Logs/dotdo.log.</p></details>
+    <details><summary>Is there an iPhone app?</summary><p>Not yet. The sync is built so one can share the same file.</p></details>
+    <details><summary>The icon is missing from my menu bar.</summary><p>With many icons, macOS can hide one behind the notch. Open dotdo from Spotlight (⌘Space, type dotdo) and the drop-down opens anyway.</p></details>
+    <details><summary>Why does macOS warn me when I open it?</summary><p>The app has an ad-hoc signature, not an Apple Developer ID, so Gatekeeper asks you to confirm. Right-click, Open, Open. Or build it from source.</p></details>
+    <details><summary>How do I remove it?</summary><p>Run scripts/uninstall.sh. It removes the app and keeps your data.</p></details>
+  </section>
+</main>
+
+<footer class="foot">
+  <span><i class="grid3" aria-hidden="true"></i>dotdo</span>
+  <span><a href="https://github.com/AryanTN05/dotdo">GitHub</a>&emsp;<a href="https://github.com/AryanTN05/dotdo/issues">Report a problem</a></span>
+  <span>Set in Doto, Geist and Geist Mono (SIL Open Font License)</span>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
