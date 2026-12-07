@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import DotdoCore
 
-/// dotdo in the menu bar: the logo's check-and-dot mark with today's done/total. Left-click drops the panel down
+/// dotdo in the menu bar: a dot-grid icon with today's done/total. Left-click drops the panel down
 /// under the icon (click again to close); right-click shows the app menu.
 @MainActor
 final class MenuBarIcon: NSObject {
@@ -17,7 +17,7 @@ final class MenuBarIcon: NSObject {
             NSLog("dotdo: the menu bar gave no button for the icon")
             return
         }
-        button.image = Self.symbol()
+        button.image = Self.dotGrid()
         button.imagePosition = .imageLeading
         button.target = self
         button.action = #selector(clicked)
@@ -66,6 +66,21 @@ final class MenuBarIcon: NSObject {
             attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)])
     }
 
-    /// The logo's mark (a check and a dot), tinted by macOS for light and dark menu bars.
-    private static func symbol() -> NSImage { MenuBarGlyph.image() }
+    /// A 3×3 grid of dots, drawn as a template image so macOS tints it for light and dark menu bars.
+    private static func dotGrid() -> NSImage {
+        let image = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
+            NSColor.black.setFill()
+            let dot: CGFloat = 3
+            let step = (rect.width - dot) / 2
+            for row in 0..<3 {
+                for column in 0..<3 {
+                    NSBezierPath(ovalIn: CGRect(x: CGFloat(column) * step, y: CGFloat(row) * step, width: dot, height: dot))
+                        .fill()
+                }
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
 }

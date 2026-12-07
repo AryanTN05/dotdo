@@ -10,8 +10,7 @@ enum Screen: Equatable {
     case menu(MenuTab)
 }
 
-/// Borderless, floats above other windows on every Space and over full-screen apps. It has the system
-/// window shadow, drawn around the rounded, translucent panel.
+/// Borderless, floats above other windows on every Space and over full-screen apps.
 final class WidgetPanel: NSPanel {
     var onEscape: (() -> Void)?
 
@@ -24,7 +23,7 @@ final class WidgetPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
+        hasShadow = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         isMovable = false
@@ -198,11 +197,7 @@ final class WidgetController: ObservableObject {
         }
         if bodyHeight != body { bodyHeight = body }  // publishes; the next layout pass finds nothing to change
         let frame = PanelGeometry.below(icon, size: size, in: visible)
-        if panel.frame != frame {
-            panel.setFrame(frame, display: true)
-            // The shadow follows the panel's drawn shape, so redo it once the new size has drawn.
-            DispatchQueue.main.async { [weak self] in self?.panel.invalidateShadow() }
-        }
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
 

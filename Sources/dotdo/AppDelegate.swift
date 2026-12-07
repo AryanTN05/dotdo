@@ -32,14 +32,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             startupProblems.append("No single-copy lock in \(home.path) (\(reason)). Don't open dotdo twice.")
         }
         #if DEBUG
-            if let out = env["DOTDO_ICON"] {  // app icon PNGs: render and quit (scripts/make-icon.sh)
-                return IconRenderer.run(outDir: URL(fileURLWithPath: out))
-            }
             if let out = env["DOTDO_DOCS"] {  // README screenshots: render and quit (scripts/make-docs.sh)
                 return DocsRenderer.run(home: home, outDir: URL(fileURLWithPath: out))
             }
         #endif
 
+        Fonts.register()
         let folder = Self.logFolder(home: home)
         let log = EventLog(url: folder.appendingPathComponent("events.jsonl"))
         if folder != home {

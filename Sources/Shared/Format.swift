@@ -1,18 +1,9 @@
 import Foundation
 
-/// Dates and greetings as dotdo shows them.
+/// Dates as dotdo shows them.
 enum Format {
-    /// "Good morning", "Good afternoon" or "Good evening".
-    static func greeting(_ date: Date) -> String {
-        switch Calendar.autoupdatingCurrent.component(.hour, from: date) {
-        case 5..<12: return "Good morning"
-        case 12..<17: return "Good afternoon"
-        default: return "Good evening"
-        }
-    }
-
-    /// "Wednesday, 2 December"
-    static func dayTitle(_ date: Date) -> String { format("EEEE, d MMMM", date) }
+    /// "WED 2 DEC"
+    static func dayLabel(_ date: Date) -> String { format("EEE d MMM", date).uppercased() }
 
     /// "26 Nov"
     static func shortDate(_ date: Date) -> String { format("d MMM", date) }

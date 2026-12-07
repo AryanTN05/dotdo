@@ -1,8 +1,6 @@
-<p align="center"><img src="docs/logo.png" width="128" alt="dotdo logo"></p>
-
 # dotdo
 
-A small to-do app for the macOS menu bar: projects, tasks, subtasks and priority, with an Insights tab of charts and trends. Native macOS look (translucent panel, light and dark mode) in dotdo's indigo-violet colours. Projects, tasks, subtasks and priority, all kept on your Mac in one log file.
+A small to-do app for the macOS menu bar: projects, tasks, subtasks and priority, with an Insights tab of charts and trends. Dot-matrix look: black and white on a dark grey panel, Doto, Geist Mono and Geist type. Projects, tasks, subtasks and priority, all kept on your Mac in one log file.
 
 ## Set up on your Mac
 
@@ -17,7 +15,7 @@ cd dotdo
 scripts/install.sh                              # builds, copies to ~/Applications, starts now and at login
 ```
 
-The ✓. icon appears in the menu bar. If you have many menu bar icons, macOS may hide it behind the notch: open dotdo from Spotlight (⌘Space, type dotdo) and the drop-down opens anyway. Click it to start.
+The dot-grid icon appears in the menu bar. If you have many menu bar icons, macOS may hide it behind the notch: open dotdo from Spotlight (⌘Space, type dotdo) and the drop-down opens anyway. Click it to start.
 
 | To | Run |
 |---|---|
@@ -50,5 +48,4 @@ The ✓. icon appears in the menu bar. If you have many menu bar icons, macOS ma
 scripts/test.sh        # unit tests
 scripts/selftest.sh    # drives the real app against a temp folder, then prints PASS/FAIL and memory
 scripts/make-docs.sh   # rebuilds the screenshots above from sample data
-scripts/make-icon.sh   # renders the app icon from Sources/Shared/LogoMark.swift
 ```

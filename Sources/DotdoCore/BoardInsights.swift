@@ -62,12 +62,6 @@ extension Board {
         return count
     }
 
-    /// A stable position for each project, oldest first, including archived ones, so a project keeps
-    /// its colour when others are archived.
-    public func colorIndex(of projectID: String) -> Int {
-        projects.values.sorted { $0.seq < $1.seq }.firstIndex { $0.id == projectID } ?? 0
-    }
-
     private func completions(days: Int, endingOn today: Date, calendar: Calendar) -> [Date] {
         guard let first = Self.firstDay(days: days, endingOn: today, calendar: calendar) else { return [] }
         return tasks.values.compactMap(\.completedAt).filter { $0 >= first }

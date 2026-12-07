@@ -55,11 +55,8 @@ struct BoardInsightsTests {
         #expect(b.oldestOpenTasks(limit: 5).map(\.id) == ["o1", "o2"], "archived projects are left out")
     }
 
-    @Test func totalsAndStableColours() {
+    @Test func totals() {
         var b = board()
         #expect(b.totals(in: "p") == DayCount(done: 4, total: 6))
-        #expect(b.colorIndex(of: "q") == 1)
-        _ = b.apply(Event(ts: day(0), kind: .projectArchive, id: "p"))
-        #expect(b.colorIndex(of: "q") == 1, "archiving another project doesn't change a colour")
     }
 }

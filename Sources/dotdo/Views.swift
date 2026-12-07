@@ -11,11 +11,12 @@ struct RootView: View {
             case .menu(let tab): MenuBarView(tab: tab, bodyHeight: ui.bodyHeight)
             }
         }
-        .tint(Brand.accent)  // caret, focus and selection in the brand colour
+        .environment(\.colorScheme, .dark)
+        .tint(Ink.ink)  // white caret and focus, no system accent colour
     }
 }
 
-/// A main task: tick circle, title (double-click or menu to rename), priority flag, subtask progress,
+/// A main task: priority bar, tick circle, title (double-click or menu to rename), subtask progress,
 /// and on hover: priority, add subtask, delete. Its subtasks sit indented underneath.
 struct TaskRow: View {
     @EnvironmentObject var store: Store
@@ -28,35 +29,34 @@ struct TaskRow: View {
         let subtasks = store.board.subtasks(of: task.id)
         let isDocRow = docRow == task.id
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                CheckCircle(done: task.isDone, hitSize: 24)
+            HStack(spacing: 8) {
+                // Priority: a solid bar at the left edge.
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(task.flagged ? Ink.ink : .clear)
+                    .frame(width: 3, height: 18)
+                    .docMarker("priority", at: .leading, if: isDocRow)
+                CheckDot(done: task.isDone, hitSize: 24)
                     .onTapGesture { store.toggleTask(task.id) }
                     .docMarker("complete", at: .leading, if: isDocRow)
                 if ui.editingID == task.id {
-                    RenameField(initial: task.title, font: .system(size: 13)) { title in
+                    RenameField(initial: task.title, font: Typeface.sans(13)) { title in
                         if store.renameTask(task.id, to: title) { ui.editingID = nil }
                     }
                 } else {
                     Text(task.title)
-                        .font(.system(size: 13))
-                        .foregroundStyle(task.isDone ? Ink.muted : Ink.ink)
+                        .font(Typeface.sans(13, weight: task.flagged ? 600 : 400))
+                        .foregroundStyle(task.isDone ? Ink.dim : Ink.ink)
                         .lineLimit(1).truncationMode(.tail)
                         .help(task.title)
                         .onTapGesture(count: 2) { ui.editingID = task.id }
                 }
-                if task.flagged {
-                    Image(systemName: "flag.fill").font(.system(size: 10)).foregroundStyle(Ink.priority)
-                        .help("Priority")
-                        .docMarker("priority", at: .bottom, if: isDocRow)
-                }
                 if !subtasks.isEmpty {
-                    Caption(text: "\(subtasks.filter(\.isDone).count)/\(subtasks.count)", size: 11, color: Ink.dim)
-                        .monospacedDigit()
+                    MonoLabel(text: "\(subtasks.filter(\.isDone).count)/\(subtasks.count)", size: 9, color: Ink.dim)
                 }
                 Spacer(minLength: 6)
                 if (hovering || isDocRow) && ui.editingID != task.id {
-                    HStack(spacing: 2) {
-                        IconButton(symbol: task.flagged ? "flag.slash" : "flag",
+                    HStack(spacing: 8) {  // same gap as before they were grouped
+                        IconButton(symbol: task.flagged ? "exclamationmark.circle.fill" : "exclamationmark.circle",
                                    help: task.flagged ? "Remove priority" : "Mark as priority") { store.toggleFlag(task.id) }
                         if !task.isDone {
                             IconButton(symbol: "plus.circle", help: "Add a subtask") { ui.addingSubtaskTo = task.id }
@@ -65,13 +65,10 @@ struct TaskRow: View {
                     }
                     .docMarker("hover", if: isDocRow)
                 } else if let done = task.completedAt {
-                    Text(Format.when(done, now: Date())).font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(Ink.dim)
+                    Text(Format.when(done, now: Date())).font(Typeface.mono(10)).foregroundStyle(Ink.dim)
                 }
             }
-            .padding(.horizontal, 2)
             .frame(height: Metrics.taskRow)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(hovering ? Ink.hover : .clear))
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
             .contextMenu {
@@ -100,16 +97,16 @@ struct SubtaskRow: View {
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 6) {
-            CheckCircle(done: task.isDone, size: 13, hitSize: 20)
+        HStack(spacing: 8) {
+            CheckDot(done: task.isDone, size: 12, hitSize: 20)
                 .onTapGesture { store.toggleTask(task.id) }
             if ui.editingID == task.id {
-                RenameField(initial: task.title, font: .system(size: 12)) { title in
+                RenameField(initial: task.title, font: Typeface.sans(12)) { title in
                     if store.renameTask(task.id, to: title) { ui.editingID = nil }
                 }
             } else {
                 Text(task.title)
-                    .font(.system(size: 12))
+                    .font(Typeface.sans(12))
                     .foregroundStyle(task.isDone ? Ink.dim : Ink.muted)
                     .lineLimit(1).truncationMode(.tail)
                     .help(task.title)
@@ -120,10 +117,8 @@ struct SubtaskRow: View {
                 IconButton(symbol: "trash", help: "Delete subtask") { store.deleteTask(task.id) }
             }
         }
-        .padding(.leading, 28)  // under the main task's title
-        .padding(.trailing, 2)
+        .padding(.leading, 39)  // under the main task's title
         .frame(height: Metrics.subtaskRow)
-        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(hovering ? Ink.hover : .clear))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .contextMenu {
@@ -146,10 +141,10 @@ struct SubtaskField: View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.turn.down.right").font(.system(size: 10)).foregroundStyle(Ink.dim)
             ZStack(alignment: .leading) {
-                if text.isEmpty { Caption(text: "New subtask", size: 12, color: Ink.dim).allowsHitTesting(false) }
+                if text.isEmpty { MonoLabel(text: "Subtask", size: 10, color: Ink.dim).allowsHitTesting(false) }
                 TextField("", text: $text)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 12))
+                    .font(Typeface.sans(12))
                     .focused($focused)
                     .onSubmit {
                         if store.addSubtask(text, to: parentID) != nil { text = "" }
@@ -157,14 +152,11 @@ struct SubtaskField: View {
                     }
             }
         }
-        .padding(.horizontal, 8)
-        .frame(height: Metrics.subtaskRow - 2)
+        .padding(.horizontal, 10)
+        .frame(height: Metrics.subtaskRow)
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ink.fill)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(Ink.accent.opacity(0.6), lineWidth: 1.5)))
-        .padding(.leading, 30)
+            RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Ink.muted, lineWidth: 1))
+        .padding(.leading, 33)
         .padding(.bottom, 4)
         .onAppear { DispatchQueue.main.async { focused = true } }
     }
@@ -183,7 +175,6 @@ struct IconButton: View {
                 .font(.system(size: 12))
                 .foregroundStyle(hovering ? Ink.ink : Ink.muted)
                 .frame(width: 22, height: 22)
-                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(hovering ? Ink.hover : .clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
