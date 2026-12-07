@@ -11,12 +11,14 @@ const INITIAL = {
   tab: "overview",
   projects: [
     { id: "duplex", name: "Duplex", tasks: [
-      ["Reply to review comments", 0, 0], ["Bench 8 users", 0, 1], ["Update Duplex topic note", 1, 0], ["Fix VAD timeout on dev", 1, 0], ["Draft the Q4 plan", 0, 1]] },
+      ["Reply to review comments", 0, 0], ["Bench 8 users", 0, 1, [["Warm up the GPU", 1], ["Run 8 users for 10 minutes", 0]]], ["Update Duplex topic note", 1, 0], ["Fix VAD timeout on dev", 1, 0], ["Draft the Q4 plan", 0, 1]] },
     { id: "falcon", name: "Falcon", tasks: [["Review cold-start PR", 0, 0], ["Bench B200 kernels", 0, 0]] },
     { id: "home", name: "Home", tasks: [["Pay electricity bill", 0, 0], ["Renew passport", 0, 0]] },
+    { id: "reading", name: "Reading list", tasks: [["Finish the Doto specimen", 0, 0]] },
   ],
 };
-let state = clone(INITIAL);
+const fresh = () => Object.assign(clone(INITIAL), { unfold: new Set(), menu: 0 });
+let state = fresh();
 const doneCount = (p) => p.tasks.filter((t) => t[1]).length;
 const dotRow = (done, total, n = 44) => { const f = total ? Math.round(done / total * n) : 0; return '<div class="dots">' + Array.from({ length: n }, (_, i) => '<i class="' + (i < f ? "on" : "") + '"></i>').join("") + "</div>"; };
 function dotCols(counts, { rows = 8, hi = -1, labels } = {}) {
@@ -34,12 +36,25 @@ function render() {
   app.innerHTML = "";
   const tabs = h("div", "tabs");
   tabs.setAttribute("role", "tablist");
-  [["overview", "Overview"], ["insights", "Insights"], ["duplex", "Duplex"], ["falcon", "Falcon"]].forEach(([id, label]) => {
-    const b = h("button", "tab", label); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(state.tab === id));
-    b.onclick = () => { state.tab = id; render(); }; tabs.append(b);
+  const row = h("div", "tabrow");
+  [["overview", "Overview"], ...state.projects.map((p) => [p.id, p.name])].forEach(([id, label]) => {
+    const b = h("button", "tab", esc(label)); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(state.tab === id));
+    b.onclick = () => { state.tab = id; state.menu = 0; render(); }; row.append(b);
   });
-  tabs.append(h("span", "menu", "<i></i>"));
+  const menu = h("button", "menu", "<i></i>"); menu.type = "button"; menu.setAttribute("aria-label", "Menu"); menu.setAttribute("aria-expanded", String(!!state.menu));
+  menu.onclick = () => { state.menu = state.menu ? 0 : 1; render(); };
+  tabs.append(row, menu);
   app.append(tabs);
+  const sel = row.querySelector('[aria-selected=true]');
+  row.scrollLeft = sel ? Math.max(0, sel.offsetLeft - (row.clientWidth - sel.offsetWidth) / 2) : 0;
+  if (state.menu) {
+    const pop = h("div", "pop");
+    [["Insights", () => { state.tab = "insights"; }], ["Reveal Log in Finder"], ["Reload Log"], ["About dotdo"], ["Quit"]].forEach(([label, fn], i) => {
+      if (i === 1) pop.append(h("hr"));
+      const b = h("button", "", label); b.type = "button"; b.onclick = () => { if (fn) fn(); state.menu = 0; render(); }; pop.append(b);
+    });
+    app.append(pop);
+  }
   const page = h("div", "page");
   if (state.tab === "overview") overview(page); else if (state.tab === "insights") insights(page); else project(page, state.projects.find((p) => p.id === state.tab) || state.projects[2]);
   app.append(page);
@@ -70,16 +85,21 @@ function project(page, p) {
   const sorted = p.tasks.map((t, i) => [t, i]).sort((a, b) => a[0][1] - b[0][1] || b[0][2] - a[0][2]);
   const list = h("div", "");
   sorted.forEach(([t, i]) => {
-    const b = h("button", "task" + (t[1] ? " done" : "") + (t[2] ? " flag" : ""), '<span class="bar"></span><span class="chk"></span><span class="tt">' + esc(t[0]) + "</span>");
-    b.setAttribute("aria-pressed", String(!!t[1])); b.title = "Click to complete. Shift-click for priority.";
-    b.onclick = (e) => { if (e.shiftKey && !t[1]) t[2] = t[2] ? 0 : 1; else t[1] = t[1] ? 0 : 1; render(); };
+    const subs = t[3] || [], open = state.unfold.has(t[0]);
+    const b = h("div", "task" + (t[1] ? " done" : "") + (t[2] ? " flag" : ""), '<span class="bar"></span><button class="chk" type="button" aria-label="Complete"></button><span class="tt" title="Shift-click for priority">' + esc(t[0]) + "</span>" +
+      (subs.length ? '<button class="cnt" type="button" aria-expanded="' + open + '" aria-label="Subtasks">' + subs.filter((s) => s[1]).length + "/" + subs.length + '<i class="chev"></i></button>' : ""));
+    $(".chk", b).onclick = () => { t[1] = t[1] ? 0 : 1; render(); };
+    $(".tt", b).onclick = (e) => { if (e.shiftKey && !t[1]) { t[2] = t[2] ? 0 : 1; render(); } };
+    const cnt = $(".cnt", b); if (cnt) cnt.onclick = () => { open ? state.unfold.delete(t[0]) : state.unfold.add(t[0]); render(); };
     list.append(b);
+    if (open) subs.forEach((s) => { const r = h("div", "sub" + (s[1] ? " done" : ""), '<button class="chk" type="button" aria-label="Complete subtask"></button><span>' + esc(s[0]) + "</span>"); $(".chk", r).onclick = () => { s[1] = s[1] ? 0 : 1; render(); }; list.append(r); });
   });
   page.append(list);
   page.append(h("div", "lab", "Click a circle to complete. Shift-click a task for priority."));
 }
 
 function insights(page) {
+  const back = h("button", "back", "← Overview"); back.onclick = () => { state.tab = "overview"; render(); }; page.append(back);
   const wk = DAYS.slice(-14), cards = [["Completion rate", "73%", "19 of 26 new, 30 days"], ["Per day", "0.7", "30-day average"], ["Best day", "3", "Mon 7 Dec"], ["Priority open", "2", "7 open in all"]];
   page.append(h("div", "card2", '<div class="row" style="align-items:center"><span class="lab">This week</span><span class="chip">2-day streak</span></div><div class="hero2" style="margin-top:8px"><div><div class="big" style="font-size:44px">11</div><div class="lab" style="margin-top:6px;color:var(--muted)">Tasks done</div><div class="lab" style="margin-top:4px">+120% vs last week</div></div><div style="width:128px">' + dotCols(wk, { rows: 7, hi: 13 }) + "</div></div>"));
   page.append(h("div", "tiles", cards.map(([l, v, d]) => '<div class="card2"><small>' + l + "</small><b>" + v + "</b><small>" + d + "</small></div>").join("")));
@@ -117,21 +137,36 @@ const find = (sel) => document.querySelector("#app " + sel);
 
 async function play(n) {
   const my = ++run, live = () => my === run;
-  state = clone(INITIAL); state.open = 0; state.tab = "overview"; render();
-  const icon = $("#mbicon");
-  if (n === 5) { state.open = 1; render(); hideCursor(); return; }
+  state = fresh(); state.open = 0; render();
+  const icon = $("#mbicon"), last = steps.length - 1;
+  if (n === last) { state.open = 1; render(); hideCursor(); return; }
   if (n === 0) { moveTo(icon, false); return; }
   moveTo(icon, false); await wait(n === 1 ? 700 : 20); if (!live()) return;
   state.open = 1; render();
-  if (n === 1) { moveTo(icon, true); await wait(900); if (live()) hideCursor(); return; }
-  if (n === 4) {
-    await wait(300); if (!live()) return;
-    moveTo([...document.querySelectorAll("#app .tab")][1], true); await wait(900); if (!live()) return;
-    state.tab = "insights"; render(); return;
+  if (n === 1) {
+    moveTo(icon, true); await wait(900); if (!live()) return; hideCursor();
+    await wait(500); if (!live()) return; // the tab row slides sideways, then back
+    const row = find(".tabrow"); if (row) { row.scrollTo({ left: row.scrollWidth, behavior: "smooth" }); await wait(1100); if (!live()) return; row.scrollTo({ left: 0, behavior: "smooth" }); }
+    return;
   }
-  // steps 2 and 3 work inside the Duplex project
+  if (n === 5) {
+    await wait(300); if (!live()) return;
+    moveTo(find(".menu"), true); await wait(900); if (!live()) return;
+    state.menu = 1; render();
+    const item = find(".pop button"); moveTo(item, false); await wait(800); if (!live()) return;
+    moveTo(item, true); await wait(380); if (!live()) return;
+    state.menu = 0; state.tab = "insights"; render(); await wait(400); if (live()) hideCursor();
+    return;
+  }
+  // steps 2, 3 and 4 work inside the Duplex project
   await wait(250); if (!live()) return;
   state.tab = "duplex"; render();
+  if (n === 4) {
+    const cnt = find(".cnt"); moveTo(cnt, false); await wait(800); if (!live()) return;
+    moveTo(cnt, true); await wait(380); if (!live()) return;
+    state.unfold.add("Bench 8 users"); render(); await wait(900); if (live()) hideCursor();
+    return;
+  }
   const input = find("input[name=task]"); moveTo(input, true); await wait(900); if (!live()) return;
   const text = "Ship the landing page";
   if (n === 2) {
@@ -154,28 +189,39 @@ function setStep(n) {
   play(n);
 }
 
-let tiltX = 0, tiltY = 0, entering = 0;
-function paint() { device.style.setProperty("--rx", (entering + tiltX) + "deg"); device.style.setProperty("--ry", tiltY + "deg"); }
+// The lid hinges open as the section scrolls in; the pointer adds a slight turn. Both ease toward their
+// target in one frame loop that sleeps when nothing is moving, so the motion stays smooth and cheap.
+const lid = $("#lid");
+let target = { open: 0, ry: 0 }, now = { open: 0, ry: 0 }, raf = 0;
+function frame() {
+  raf = 0;
+  now.open += (target.open - now.open) * 0.14; now.ry += (target.ry - now.ry) * 0.1;
+  const still = Math.abs(target.open - now.open) < 0.02 && Math.abs(target.ry - now.ry) < 0.02;
+  if (still) { now.open = target.open; now.ry = target.ry; }
+  lid.style.setProperty("--open", now.open.toFixed(2) + "deg"); lid.style.setProperty("--ry", now.ry.toFixed(2) + "deg");
+  if (!still) raf = requestAnimationFrame(frame);
+}
+const nudge = () => { if (!raf) raf = requestAnimationFrame(frame); };
 
 function onScroll() {
   const r = story.getBoundingClientRect(), vh = innerHeight;
-  entering = (1 - Math.min(1, Math.max(0, 1 - r.top / (vh * 0.9)))) * 14; // tipped back while it scrolls in, flat once pinned
+  const arrive = Math.min(1, Math.max(0, 1 - r.top / (vh * 0.85))); // 0 as it enters, 1 once pinned
+  target.open = (1 - arrive) * 72; // lid starts nearly closed
   const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - vh)));
   setStep(Math.min(steps.length - 1, Math.floor(p * steps.length)));
-  paint();
+  nudge();
 }
 
 if (reduce) {
-  story.classList.add("rm"); steps.forEach((li) => li.classList.add("on")); current = 5; play(5);
+  story.classList.add("rm"); steps.forEach((li) => li.classList.add("on")); current = steps.length - 1; play(current);
 } else {
   let ticking = false;
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; onScroll(); }); } }, { passive: true });
   const scene = $(".scene");
   scene.addEventListener("pointermove", (e) => {
-    const b = scene.getBoundingClientRect();
-    tiltY = ((e.clientX - b.left) / b.width - 0.5) * 7; tiltX = (0.5 - (e.clientY - b.top) / b.height) * 4; paint();
+    const b = scene.getBoundingClientRect(); target.ry = ((e.clientX - b.left) / b.width - 0.5) * 5; nudge();
   }, { passive: true });
-  scene.addEventListener("pointerleave", () => { tiltX = tiltY = 0; paint(); });
+  scene.addEventListener("pointerleave", () => { target.ry = 0; nudge(); });
   onScroll();
 }
 
